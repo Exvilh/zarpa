@@ -87,7 +87,7 @@ import WebKit
         check("descargar", FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path)); try? FileManager.default.removeItem(at: out.appendingPathComponent("Zarpa.zip"))
         let old = Shield.date
         do { try await Shield.update(); check("renueva las listas", Shield.date > old && Shield.lists.count == 4) } catch { check("renueva las listas", false, "\(error)") }
-        do { let r = try await Updater.check(); print("   versión publicada más nueva:", r?.version ?? "ninguna") } catch { check("pregunta por versiones", false, "\(error)") }
+        do { let r = try await Updater.check(); print("   versión publicada más nueva:", r?.version ?? "ninguna") } catch let e as URLError where e.code == .resourceUnavailable { print("   SIN COMPROBAR versiones: GitHub limita las preguntas desde este Mac") } catch { check("pregunta por versiones", false, "\(error)") }
         // La cuenta: el mismo ejemplo que saca pruebas/cuenta.mjs, y luego dos «equipos» contra el servidor
         let k = Account.keys("ana", "una frase larga ñ 7"); check("misma clave que en Windows", k.enter == "bAnZ7prVhgagEIoaziLG14wXg0vF7R12Jzy2p17vqos", k.enter)
         let box = "BwcHBwcHBwcHBwcH+Agowk0bJoITGie5aUYxIli25yCXYfXEv3FpE9o5FdO+4fmyMszfzhQrXArWxQOg15qPPvQNddreyxGbLY13GO//zC+sw081lUMWAxerta4hm+eEfoLFBW2ECYj0C04tMw4EWAg="

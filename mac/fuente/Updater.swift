@@ -12,7 +12,10 @@ import CryptoKit
     static func check() async throws -> Release? {
         var q = URLRequest(url: URL(string: "https://api.github.com/repos/Exvilh/zarpa/releases/latest")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         q.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept"); q.setValue("Zarpa", forHTTPHeaderField: "User-Agent")
-        let (d, _) = try await URLSession(configuration: .ephemeral).data(for: q)
+        let (d, h) = try await URLSession(configuration: .ephemeral).data(for: q), code = (h as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 404 { return nil } // aún no hay ninguna
+        if code == 403 || code == 429 { throw URLError(.resourceUnavailable) } // GitHub atiende pocas preguntas por hora desde la misma dirección
+        guard code == 200 else { throw URLError(.badServerResponse) }
         let a = try JSONDecoder().decode(Answer.self, from: d), v = a.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
         guard v.compare(current, options: .numeric) == .orderedDescending, let f = a.assets.first(where: { $0.name == package }), let s = f.digest, s.hasPrefix("sha256:"),
               let u = URL(string: f.browser_download_url), u.absoluteString.hasPrefix("https://github.com/") else { return nil }
