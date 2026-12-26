@@ -20,7 +20,7 @@ public static class Ask
 
     public static void DarkTitle(Window w)
     {
-        var on = 1;
+        var on = Themes.Tone.Id == "claro" ? 0 : 1;
         DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 20, ref on, 4);
     }
 

@@ -7,14 +7,22 @@ namespace Zarpa;
 /// Un tema son dos colores: el principal y el que lo acompaña en los degradados. Los fondos y los textos salen de ellos.
 public record Theme(string Id, string Name, string A, string B, double Tint = 1);
 
+/// Lo claro que es el fondo de todo el navegador. Lift: cuánto sube la luz de cada superficie respecto al negro.
+public record Tone(string Id, string Name, double Page, double Lift, double Vivid = 1);
+
 public static class Themes
 {
+    public static readonly Tone[] Tones = [new("negro", "Negro", 0, 0), new("oscuro", "Oscuro", .19, .06), new("suave", "Suave", .275, .135), new("vivo", "Vivo", .33, .2, 3.4), new("claro", "Claro", .965, 0)];
+    public static Tone Tone { get; private set; } = Tones[1];
+    public static Color Page { get; private set; }
     public static readonly Theme[] All =
     [
         new("zarpa", "Zarpa", "#FF7A3D", "#F0358C"), new("ambar", "Ámbar", "#F5B041", "#E8642C"), new("limon", "Limón", "#E3DD3B", "#7CC836"),
         new("selva", "Selva", "#5FD068", "#12A594"), new("menta", "Menta", "#4FE0C0", "#2A9BE0"), new("oceano", "Océano", "#37B6F6", "#4666F0"),
         new("anil", "Añil", "#7C8CFF", "#B45CF5"), new("uva", "Uva", "#B987FF", "#F055C8"), new("chicle", "Chicle", "#FF7AC6", "#FF6B6B"),
         new("cereza", "Cereza", "#FF5C6C", "#C22BD0"), new("acero", "Acero", "#A9BCD0", "#5E7FA8", .5), new("tinta", "Tinta", "#E8E8E8", "#8A8A8A", 0),
+        new("fuego", "Fuego", "#FF5630", "#FFC02E", 1.3), new("fucsia", "Fucsia", "#FF4FCB", "#7A3DFF", 1.3), new("neon", "Neón", "#3DF08A", "#00BFFF", 1.3),
+        new("electrico", "Eléctrico", "#4A8CFF", "#00E0FF", 1.3), new("coral", "Coral", "#FF7A6B", "#FFB347", 1.3), new("tropical", "Tropical", "#00DCCB", "#FF5FA2", 1.3),
     ];
 
     public static Theme Current { get; private set; } = All[0];
@@ -39,14 +47,8 @@ public static class Themes
     public static void Apply()
     {
         var t = Current = Pick();
-        var a = Parse(t.A)!.Value;
-        var h = ToLch(a).H;
-        Color Mix(double l, double c) => Lch(l, c * t.Tint, h);
-        var tones = new (string Key, string Css, Color C)[]
-        {
-            ("Bg", "fondo", Mix(.17, .032)), ("Soft", "suave", Mix(.215, .042)), ("Raised", "alto", Mix(.255, .05)), ("Hover", "toque", Mix(.325, .058)), ("Line", "linea", Mix(.41, .06)),
-            ("Ink", "texto", Mix(.93, .018)), ("Dim", "tenue", Mix(.74, .036)), ("Accent", "color", a), ("Accent2", "color2", Parse(t.B)!.Value), ("OnAccent", "sobre", Mix(.18, .04)),
-        };
+        Tone = Tones.FirstOrDefault(x => x.Id == Store.S.Tone) ?? Tones[1];
+        var tones = Mix(t, Tone);
         var r = Application.Current.Resources;
         foreach (var (key, _, c) in tones)
         {
@@ -54,14 +56,35 @@ public static class Themes
             b.Freeze();
             r[key] = b;
         }
-        r["AccentColor"] = a;
-        r["Accent2Color"] = Parse(t.B)!.Value;
-        Css = ":root{" + string.Concat(tones.Select(x => $"--{x.Css}:{Hex(x.C)};")) + "}";
+        r["AccentColor"] = tones[^3].C;
+        r["Accent2Color"] = tones[^2].C;
+        Page = tones[0].C;
+        Css = ":root{" + Vars(tones) + "color-scheme:" + (Tone.Id == "claro" ? "only light" : "dark") + "}"
+            + (Store.S.Motion ? "" : ":root{--quieto:1}*,::before,::after{animation:none!important;transition:none!important}");
+    }
+
+    /// Los mismos colores en otro tono, para enseñarlo en los ajustes.
+    public static string Preview(Tone x) => Vars(Mix(Current, x));
+    static string Vars((string Key, string Css, Color C)[] l) => string.Concat(l.Select(x => $"--{x.Css}:{Hex(x.C)};"));
+
+    static (string Key, string Css, Color C)[] Mix(Theme t, Tone tone)
+    {
+        Color a = Parse(t.A)!.Value, b = Parse(t.B)!.Value;
+        var h = ToLch(b).H; // las superficies toman el matiz del segundo color: con el del naranja saldrían marrones
+        Color M(double l, double c) => Lch(l, c * t.Tint * (l > .7 ? 1 : tone.Vivid), h);
+        // Sobre fondo claro, el color del tema se oscurece hasta que se lea.
+        Color Deep(Color c, double max) { var (l, k, hue) = ToLch(c); return Lch(Math.Min(l, max), k, hue); }
+        if (tone.Id == "claro")
+            return [("Page", "pag", M(tone.Page, .012)), ("Bg", "fondo", M(.992, .004)), ("Soft", "suave", M(.955, .018)), ("Raised", "alto", M(.935, .024)), ("Hover", "toque", M(.89, .034)), ("Line", "linea", M(.8, .04)),
+                ("Ink", "texto", M(.25, .04)), ("Dim", "tenue", M(.46, .045)), ("Accent", "color", Deep(a, .56)), ("Accent2", "color2", Deep(b, .56)), ("OnAccent", "sobre", M(.99, .004))];
+        var u = tone.Lift;
+        return [("Page", "pag", tone.Page == 0 ? Colors.Black : M(tone.Page, .03)), ("Bg", "fondo", M(.17 + u, .032)), ("Soft", "suave", M(.215 + u, .042)), ("Raised", "alto", M(.255 + u, .05)), ("Hover", "toque", M(.325 + u, .058)), ("Line", "linea", M(.41 + u, .06 / Math.Sqrt(tone.Vivid))),
+            ("Ink", "texto", M(.93 + u / 3, .018)), ("Dim", "tenue", M(.74 + u / 2, .036)), ("Accent", "color", a), ("Accent2", "color2", b), ("OnAccent", "sobre", M(.18, .04))];
     }
 
     public static Color? Parse(string s) =>
         s.Length == 7 && s[0] == '#' && int.TryParse(s.AsSpan(1), NumberStyles.HexNumber, null, out var n) ? Color.FromRgb((byte)(n >> 16), (byte)(n >> 8), (byte)n) : null;
-    static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+    public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     // ── OKLCH: a igual luminosidad, todos los tonos se ven igual de claros. Así cualquier tema queda legible. ──
 

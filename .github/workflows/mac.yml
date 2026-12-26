@@ -7,17 +7,20 @@ permissions:
 jobs:
   sonda:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: sw_vers; xcodebuild -version; dotnet --list-sdks; sysctl -n hw.ncpu
+      - run: sw_vers; xcodebuild -version; dotnet --list-sdks || true; sysctl -n hw.ncpu
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - run: |
+      - timeout-minutes: 5
+        run: |
           mkdir -p sal/bin
-          for r in osx-arm64 osx-x64; do dotnet publish mac/listas -c Release -r $r -o sal/$r -v q -nologo; done
-          lipo -create sal/osx-arm64/zarpa-listas sal/osx-x64/zarpa-listas -output sal/bin/zarpa-listas; strip sal/bin/zarpa-listas; codesign -f -s - sal/bin/zarpa-listas; ls -la sal/bin
+          for r in osx-arm64 osx-x64; do dotnet publish mac/listas -c Release -r $r -o sal/$r -p:BaseIntermediateOutputPath=$PWD/sal/obj-$r/ -v q -nologo; done
+          lipo -create sal/osx-arm64/zarpa-listas sal/osx-x64/zarpa-listas -output sal/bin/zarpa-listas; codesign -f -s - sal/bin/zarpa-listas; ls -la sal/bin
           time sal/bin/zarpa-listas sal/listas
-          swiftc -O mac/sonda/main.swift -o sal/sonda && time sal/sonda sal/listas sal/bin
-      - uses: actions/upload-artifact@v4
+      - timeout-minutes: 3
+        run: swiftc -O mac/sonda/main.swift -o sal/sonda && (perl -e 'alarm 150; exec @ARGV' sal/sonda sal/listas sal/bin || true)
+      - if: always()
+        uses: actions/upload-artifact@v4
         with: { name: sonda, path: sal/bin }

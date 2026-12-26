@@ -5,7 +5,7 @@
   let luz = /*LUZ*/0;
   const raiz = () => document.documentElement, arriba = window === window.top;
   const hoja = new CSSStyleSheet();
-  hoja.replaceSync('html[zarpa] [zarpa-negro],html[zarpa][zarpa-negro]{background-color:#000!important}' +
+  hoja.replaceSync('html[zarpa] [zarpa-negro],html[zarpa][zarpa-negro]{background-color:var(--zarpa-negro,/*NEGRO*/#000)!important}' +
     'html[zarpa][zarpa-claro]{color-scheme:light!important}' +
     'html[zarpa] :is(img,video)[zarpa-tenue]{filter:brightness(.4)!important}' +
     'html[zarpa] [zarpa-tenue]:not(img,video){background-color:#5a5a5a!important;background-blend-mode:multiply!important}' +
@@ -285,7 +285,7 @@
   for (const t of ['encrypted', 'play', 'playing', 'pause', 'ended', 'emptied']) document.addEventListener(t, mira, true);
   if (arriba) addEventListener('message', e => { if (typeof e.data?.zarpaVideo === 'boolean') { conVideo = e.data.zarpaVideo || vivos.size > 0; ilumina(); } });
 
-  document.addEventListener('zarpa', e => { if (typeof e.detail?.luz === 'number') luz = e.detail.luz; ilumina(); empezado = false; cita(); });
+  document.addEventListener('zarpa', e => { if (typeof e.detail?.luz === 'number') luz = e.detail.luz; if (/^#[0-9A-F]{6}$/.test(e.detail?.negro)) raiz().style.setProperty('--zarpa-negro', e.detail.negro); ilumina(); empezado = false; cita(); });
   const empieza = () => { ilumina(); activo = oscurecida(); raiz().toggleAttribute('zarpa', activo); if (activo) document.adoptedStyleSheets = [...document.adoptedStyleSheets, hoja]; };
   // La misma prohibición, escrita en la cabecera: se quita antes de que la página llegue a pintarse.
   const cabecera = () => { const m = document.querySelector('meta[name="color-scheme" i]'); if (m && activo && /only/i.test(m.content) && !/dark/i.test(m.content)) m.content = 'light'; return m || document.body; };

@@ -20,5 +20,6 @@ else
 var f = await Filters.CompileAsync(texts, dir, l => Task.FromResult(Enumerable.Repeat(true, l.Count).ToArray()));
 WebKit.Convert(dir, f.Stats);
 foreach (var s in new[] { "red.json", "generico.css", "singenerico.txt" }) File.Delete(Path.Combine(dir, s));
+File.WriteAllText(Path.Combine(dir, "formato.txt"), "m1"); // el que espera Shield.swift
 File.WriteAllText(Path.Combine(dir, "fecha.txt"), DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")); // lo último: sin fecha, la carpeta no se usa
 foreach (var (k, n) in f.Stats) Console.WriteLine($"{n,8} {k}");

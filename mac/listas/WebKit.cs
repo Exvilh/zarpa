@@ -26,13 +26,24 @@ public static class WebKit
         List<Trigger> narrow = [], block = [], important = [], page = [];
         List<(Trigger T, bool Exception)> first = [];
         var allow = new List<Trigger>();
+        var parameters = new SortedSet<string>(StringComparer.Ordinal);
         int lost = 0;
         foreach (var r in d.RootElement.EnumerateArray())
         {
             var a = r.GetProperty("action").GetProperty("type").GetString();
             var c = r.GetProperty("condition");
             var strong = r.GetProperty("priority").GetInt32() is 30 or 31;
-            if (a is "modifyHeaders" || (a == "redirect" && r.GetProperty("action").GetProperty("redirect").TryGetProperty("transform", out _))) continue; // los parámetros se quitan al navegar
+            if (a is "modifyHeaders" || (a == "redirect" && r.GetProperty("action").GetProperty("redirect").TryGetProperty("transform", out _)))
+            {
+                // Los parámetros de seguimiento generales los quita el programa al navegar.
+                if (a == "redirect" && !c.TryGetProperty("urlFilter", out _) && !c.TryGetProperty("regexFilter", out _) && !c.TryGetProperty("requestDomains", out _) && !c.TryGetProperty("initiatorDomains", out _)
+                    && r.GetProperty("action").GetProperty("redirect").GetProperty("transform").TryGetProperty("queryTransform", out var qt))
+                {
+                    parameters.UnionWith(qt.GetProperty("removeParams").EnumerateArray().Select(x => x.GetString()!.ToLowerInvariant()));
+                    if (c.TryGetProperty("excludedRequestDomains", out var ex)) parameters.UnionWith(ex.EnumerateArray().Select(x => "@" + x.GetString()));
+                }
+                continue;
+            }
             string[] L(string k) => c.TryGetProperty(k, out var v) ? v.EnumerateArray().Select(x => x.GetString()!).ToArray() : [];
             var filters = Filters(c);
             string[] from = L("initiatorDomains"), notFrom = L("excludedInitiatorDomains"), notTo = L("excludedRequestDomains"), types = L("resourceTypes"), notTypes = L("excludedResourceTypes");
@@ -60,6 +71,8 @@ public static class WebKit
                     else (strong ? important : block).Add(x);
                 }
         }
+
+        File.WriteAllLines(Path.Combine(dir, "parametros.txt"), parameters);
 
         // Excepciones y bloqueos tienen que ir en la misma lista: las excepciones se repiten en cada trozo.
         var parts = block.Distinct(new Same()).Chunk(PerList).ToList();

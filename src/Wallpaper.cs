@@ -7,7 +7,7 @@ namespace Zarpa;
 /// El fondo de la página de inicio: uno de los que dibuja la propia página, o una imagen del usuario.
 public static class Wallpaper
 {
-    public static readonly (string Id, string Name)[] All = [("negro", "Negro"), ("aurora", "Aurora"), ("ondas", "Ondas"), ("estrellas", "Estrellas"), ("ocaso", "Ocaso"), ("rayas", "Zarpazos")];
+    public static readonly (string Id, string Name)[] All = [("hogar", "Hogar"), ("colinas", "Colinas"), ("caramelo", "Caramelo"), ("tropico", "Trópico"), ("laguna", "Laguna"), ("papel", "Papel"), ("vivo", "Tus colores"), ("aurora", "Aurora"), ("ondas", "Ondas"), ("ocaso", "Ocaso"), ("estrellas", "Estrellas"), ("rayas", "Zarpazos"), ("negro", "Negro")];
     public static string FilePath => Path.Combine(Store.Dir, "fondo.jpg");
     const int MaxSide = 2560;
 
@@ -43,6 +43,6 @@ public static class Wallpaper
     }
 
     /// Lo que la página de inicio necesita saber.
-    public static object Data => new { id = Id, oscuro = Store.S.WallpaperDim, url = "https://zarpa.internal/fondo.jpg?" + (File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath).Ticks : 0) };
-    public static string Id => Store.S.Wallpaper == "propio" && !File.Exists(FilePath) ? "negro" : Store.S.Wallpaper;
+    public static object Data => new { id = Id, oscuro = Store.S.WallpaperDim, liso = Store.S.WallColor, url = "https://zarpa.internal/fondo.jpg?" + (File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath).Ticks : 0) };
+    public static string Id => Store.S.Wallpaper == "propio" && !File.Exists(FilePath) ? "hogar" : Store.S.Wallpaper;
 }
