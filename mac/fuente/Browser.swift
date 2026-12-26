@@ -265,6 +265,7 @@ import WebKit
         guard let t = tab(w), let u = w.url, u.scheme?.hasPrefix("http") == true else { return }
         t.fresh = false
         let h = u.host ?? ""
+        if (w.title ?? "").isEmpty { t.title = u.lastPathComponent.count > 1 ? u.lastPathComponent : h; strip.refresh(t); if t === cur { window.title = t.title } } // un vídeo o una imagen sueltos no traen título
         Store.visit(u.absoluteString, w.title ?? "", arriving: h != t.host); if h != t.host { t.icon = nil }; t.host = h
         Task {
             t.icon = await Apps.tabIcon(w); strip.refresh(t)
