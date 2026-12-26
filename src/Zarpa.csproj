@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Zarpa</AssemblyName>
     <RootNamespace>Zarpa</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>zarpa.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

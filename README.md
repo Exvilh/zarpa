@@ -16,6 +16,7 @@ Navegador ligero para **Windows** y **Mac**: bloqueador propio, webs oscuras de 
 - **Privacidad.** Bloquea cookies de terceros, disfraza los rasgos del equipo y limpia los enlaces. En Windows, además, cifra el DNS (Cloudflare con filtro de webs maliciosas, o Quad9) y corta la telemetría del motor.
 - **Poca memoria.** Con 8 GB o menos se enciende solo un modo de ahorro: duerme las pestañas al minuto, o a los 15 segundos si hay más de cuatro, y descarga las olvidadas, salvo que tengan texto a medio escribir.
 - **DRM.** Widevine y PlayReady en Windows, este último también por hardware (SL3000) si el equipo lo admite. FairPlay en Mac.
+- **Cuenta para sincronizar** (opcional). Ajustes, favoritos y webs del inicio, iguales en todos tus equipos con Windows o Mac. Se cifran antes de salir, y el servidor no puede leerlos. No pide correo. El historial, las contraseñas de las webs y las pestañas no se envían.
 - **Se actualiza con un botón.** *Ajustes → Actualizar* baja la última versión de este repositorio, comprueba su huella y la instala. Las versiones de Windows y Mac se publican a la vez.
 
 ![Ajustes de Zarpa](docs/ajustes.jpg)
@@ -73,6 +74,7 @@ El modo de ahorro se probó haciendo creer al navegador que había 4 GB (`--memo
 - Para volver atrás al instante, las dos últimas páginas se guardan en memoria hasta tres minutos.
 - **La versión de Mac se prueba en los Mac de GitHub**, no en uno de casa. Allí navega, bloquea, oscurece, reproduce vídeo y descarga. YouTube no deja reproducir desde esos servidores, así que los anuncios de sus vídeos no se han podido comprobar en Mac.
 - La primera vez en Mac, el bloqueador tarda unos segundos en estar listo. Mientras tanto se puede navegar, pero algún anuncio aparecerá.
+- **Si olvidas la contraseña de la cuenta, no se puede recuperar.** Tampoco lo guardado en el servidor, porque nadie más tiene la clave. Lo que hay en tus equipos no se pierde.
 - No todas las extensiones funcionan: el motor admite solo parte de lo que ofrece Chrome, y solo Manifest V3.
 - Netflix, Disney+ y similares no se han probado con una cuenta. Sí los sistemas de DRM que usan, con vídeos de prueba.
 - El botón de actualizar existe desde la 2.0.0: quien tenga Candil 1.0.0 debe bajar Zarpa a mano una vez. Conserva sus datos.
@@ -89,7 +91,7 @@ dotnet publish src -c Release -o app
 
 Para Mac, con Xcode y el SDK de .NET 10: `bash mac/compila.sh`. Al subir una etiqueta `vX.Y.Z`, GitHub compila las dos versiones y las publica juntas.
 
-`servidor/` es el servidor de cuentas para sincronizar varios equipos. Está probado, pero todavía no hay ninguno en marcha, así que Zarpa no enseña esa sección. [Cómo funciona](servidor/LEEME.md).
+`servidor/` es el servidor de cuentas para sincronizar varios equipos. Zarpa solo se conecta a él si creas una cuenta. [Cómo funciona](servidor/LEEME.md).
 
 `pruebas/trampas.cjs` (Node) comprueba el bloqueador, `pruebas/firma.cs` la firma de las extensiones y `pruebas/empaqueta.sh` rehace las listas que van dentro.
 
