@@ -61,10 +61,12 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             // El control WebView2 cierra la ventana entera cuando una web hace window.close(); aquí solo debe cerrarse su pestaña.
-            if (new System.Diagnostics.StackTrace().GetFrames().Any(f => f.GetMethod()?.Name == "CoreWebView2_WindowCloseRequested")) e.Cancel = true;
+            // Llega como un Close() que Zarpa no ha pedido. Alt+F4, la barra de tareas y el apagado del equipo no pasan por Close().
+            if (!_asked && new System.Diagnostics.StackTrace().GetFrames().Any(f => f.GetMethod() is { Name: "InternalClose" } m && m.DeclaringType == typeof(Window))) e.Cancel = true;
             else if (Store.S.ClearOnExit && !_cleared && Profile != null) { e.Cancel = true; _ = ClearAndCloseAsync(); }
             else Shut();
         };
+        Application.Current.SessionEnding += (_, _) => _asked = true;
         SourceInitialized += (_, _) =>
         {
             Ask.DarkTitle(this);
@@ -264,7 +266,7 @@ public partial class MainWindow : Window
             var f = await Shield.CompileAsync(texts, valid);
             File.WriteAllLines(Path.Combine(Store.Dir, "compilado.txt"), f.Stats.Select(x => $"{x.Value,8} {x.Key}"));
         });
-        Close();
+        Quit();
     }
 
     /// Las pestañas que llevan un rato sin verse dejan de gastar procesador y sueltan memoria. Al volver, siguen donde estaban.
@@ -278,7 +280,7 @@ public partial class MainWindow : Window
             {
                 if (t.View?.CoreWebView2 is not { IsSuspended: false } c) continue;
                 t.Typed = await c.ExecuteScriptAsync(TypedJs) != "false";
-                if (t != _cur) await c.TrySuspendAsync();
+                if (t != _cur && t.Downloads == 0) await c.TrySuspendAsync();
             }
             catch (Exception ex) when (ex is COMException or InvalidOperationException) { } // cerrada entretanto
         }
@@ -293,7 +295,7 @@ public partial class MainWindow : Window
     {
         var tight = Memory.Tight;
         if (!Memory.Saving && !tight) return;
-        var asleep = _tabs.Where(t => t != _cur && !t.Typed && !t.Fresh && t.View?.CoreWebView2 is { IsSuspended: true }).OrderBy(t => t.LastSeen).ToList();
+        var asleep = _tabs.Where(t => t != _cur && !t.Typed && !t.Fresh && t.Downloads == 0 && t.View?.CoreWebView2 is { IsSuspended: true }).OrderBy(t => t.LastSeen).ToList();
         var extra = _tabs.Count(t => t.View != null) - MaxAlive;
         foreach (var t in asleep)
         {
@@ -312,7 +314,7 @@ public partial class MainWindow : Window
     void Restart()
     {
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, [.. App.KeptArgs, $"--esperar={Environment.ProcessId}"]));
-        Close();
+        Quit();
     }
 
     void SaveSession()
@@ -322,6 +324,9 @@ public partial class MainWindow : Window
         Store.S.SessionIndex = _cur is null ? 0 : _tabs.IndexOf(_cur);
         Store.SaveSettings();
     }
+
+    bool _asked; // el cierre lo ha pedido Zarpa
+    void Quit() { _asked = true; Close(); }
 
     void Shut()
     {
@@ -502,14 +507,18 @@ public partial class MainWindow : Window
                 return;
             }
             var background = (GetAsyncKeyState(0x11) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 1) != 0; // Ctrl o botón central
-            using var d = e.GetDeferral();
+            var d = e.GetDeferral();
             e.Handled = true;
             var n = NewTab(e.Uri);
             (n.Title, n.Fresh, n.Opener) = ("Cargando…", true, c.Source);
             _tabs.Insert(_tabs.IndexOf(t) + 1, n);
-            await CreateViewAsync(n, false);
-            if (n.View?.CoreWebView2 is not { } core) return;
-            e.NewWindow = core; // conserva window.opener: lo necesitan los inicios de sesión emergentes
+            t.Downloads++; // mientras tanto, la que la abre no se duerme ni se descarga
+            try { await CreateViewAsync(n, false); } finally { t.Downloads--; }
+            // Si la cerraron entretanto, el motor ya no puede atender la petición (tocarla cierra el programa): la nueva va por su cuenta.
+            var alive = t.View?.CoreWebView2 == c;
+            if (n.View?.CoreWebView2 is not { } core) { if (alive) d.Complete(); return; }
+            if (alive) { e.NewWindow = core; d.Complete(); } // conserva window.opener: lo necesitan los inicios de sesión emergentes
+            else core.Navigate(n.Url);
             if (!background) await SelectAsync(n);
         };
     }
@@ -949,7 +958,7 @@ public partial class MainWindow : Window
         try { await ClearAsync(Profile!).WaitAsync(TimeSpan.FromSeconds(20)); }
         catch (Exception ex) when (ex is COMException or TimeoutException or InvalidOperationException) { } // se cierra igualmente
         _cleared = true;
-        Close();
+        Quit();
     }
 
     void ShowInfo(string text, string? action = null, Action? run = null)
@@ -1262,7 +1271,7 @@ public partial class MainWindow : Window
 
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Max_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    void Close_Click(object s, RoutedEventArgs e) => Close();
+    void Close_Click(object s, RoutedEventArgs e) => Quit();
 
     async void Keys(object s, KeyEventArgs e)
     {
