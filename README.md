@@ -51,7 +51,7 @@ La versión de Mac usa el motor de Safari, y eso cambia algunas cosas:
 
 ## Medidas
 
-En un PC con 32 GB, el 26 de diciembre de 2026, frente a la versión 1.0.0.
+En un PC con Windows y 32 GB, el 26 de diciembre de 2026, frente a la versión 1.0.0.
 
 | | 1.0.0 | 2.0.0 |
 |---|---|---|
@@ -63,12 +63,16 @@ En un PC con 32 GB, el 26 de diciembre de 2026, frente a la versión 1.0.0.
 | Ocho webs, modo ahorro, al minuto | 1.306 MB | 1.145 MB |
 | Abrir un vídeo de YouTube (mediana de nueve) | 1,8 s | 1,7 s |
 
+La 2.1.0, con la página de inicio nueva en reposo, ocupa unos 20 MB más que la 2.0.0 (161 frente a 142 MB). Las animaciones no gastan procesador cuando nada se mueve.
+
 El modo de ahorro se probó haciendo creer al navegador que había 4 GB (`--memoria=4`), no en un equipo de 4 GB de verdad.
 
 ## Límites
 
 - **SmartScreen viene apagado** para no enviar a Microsoft lo que visitas. A cambio, no hay avisos de estafas ni de descargas peligrosas. Se enciende en *Ajustes*.
 - Para volver atrás al instante, las dos últimas páginas se guardan en memoria hasta tres minutos.
+- **La versión de Mac se prueba en los Mac de GitHub**, no en uno de casa. Allí navega, bloquea, oscurece, reproduce vídeo y descarga. YouTube no deja reproducir desde esos servidores, así que los anuncios de sus vídeos no se han podido comprobar en Mac.
+- La primera vez en Mac, el bloqueador tarda unos segundos en estar listo. Mientras tanto se puede navegar, pero algún anuncio aparecerá.
 - No todas las extensiones funcionan: el motor admite solo parte de lo que ofrece Chrome, y solo Manifest V3.
 - Netflix, Disney+ y similares no se han probado con una cuenta. Sí los sistemas de DRM que usan, con vídeos de prueba.
 - El botón de actualizar existe desde la 2.0.0: quien tenga Candil 1.0.0 debe bajar Zarpa a mano una vez. Conserva sus datos.
@@ -84,6 +88,8 @@ dotnet publish src -c Release -o app
 ```
 
 Para Mac, con Xcode y el SDK de .NET 10: `bash mac/compila.sh`. Al subir una etiqueta `vX.Y.Z`, GitHub compila las dos versiones y las publica juntas.
+
+`servidor/` es el servidor de cuentas para sincronizar varios equipos. Está probado, pero todavía no hay ninguno en marcha, así que Zarpa no enseña esa sección. [Cómo funciona](servidor/LEEME.md).
 
 `pruebas/trampas.cjs` (Node) comprueba el bloqueador, `pruebas/firma.cs` la firma de las extensiones y `pruebas/empaqueta.sh` rehace las listas que van dentro.
 
