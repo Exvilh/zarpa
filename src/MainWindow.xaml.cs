@@ -300,13 +300,13 @@ public partial class MainWindow : Window
 
     void Shut()
     {
+        _closing = true;
         _save.Stop();
         Store.S.Maximized = _full ? _wasMax : WindowState == WindowState.Maximized;
         if (WindowState == WindowState.Normal) { Store.S.Width = Width; Store.S.Height = Height; }
         SaveSession();
         Store.SaveSettings();
         Store.SaveHistory();
-        _closing = true;
         foreach (var t in _tabs) t.View?.Dispose();
         _spare?.View?.Dispose();
     }
@@ -558,6 +558,7 @@ public partial class MainWindow : Window
 
     void RefreshBar()
     {
+        if (_closing) return; // las vistas ya no existen, y al cerrarse la ventana aún avisa de que la barra pierde el cursor
         var url = _cur?.Url ?? "";
         var own = url.StartsWith(Internal);
         if (!_typing) Addr.Text = own ? "" : url;
