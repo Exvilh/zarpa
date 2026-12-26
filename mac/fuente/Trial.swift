@@ -59,10 +59,29 @@ import WebKit
         check("ventana de anuncios", Shield.isAdPopup(URL(string: "https://www.popads.net/x")!, opener: URL(string: "https://example.com")) && !Shield.isAdPopup(URL(string: "https://accounts.google.com/x")!, opener: URL(string: "https://example.com")))
         var l = await light(); check("oscurece una web blanca", l >= 0 && l < 0.35, String(format: "%.2f", l)); await photo("5-ejemplo")
         print("   motor de colores:", await js(web, "CSS.supports('-apple-color-filter','apple-invert-lightness()')") ?? "?")
+        check("ajustes empieza arriba", await js(set, "scrollY") as? Int == 0)
         let wiki = b.open("https://es.wikipedia.org/wiki/Panthera_leo"); await loaded(wiki); await wait(1); l = await light(); check("oscurece Wikipedia", l >= 0 && l < 0.4, String(format: "%.2f", l)); await photo("6-wikipedia")
         let yt = b.open("https://www.youtube.com/watch?v=aqz-KE-bpKQ"); await loaded(yt); await wait(5); print("   YouTube:", await js(yt, "(()=>{const v=document.querySelector('video');return v?v.currentTime+' s, '+v.videoWidth+'x'+v.videoHeight:'sin vídeo'})()") ?? "?"); await photo("7-youtube")
         b.open("https://github.com/Exvilh/zarpa"); await loaded(b.cur!); await photo("8-github")
         check("visitas contadas", Store.uses.keys.contains("es.wikipedia.org"))
+        // Clics de verdad en la ventana, no llamadas al programa
+        func click(_ x: CGFloat, _ y: CGFloat) async {
+            let p = NSPoint(x: x, y: b.window.contentView!.bounds.height - y)
+            for k in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { if let e = NSEvent.mouseEvent(with: k, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: b.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) } }
+            await wait(0.6)
+        }
+        await click(140, 22); check("clic en la primera pestaña", b.cur === b.tabs.first)
+        let c0 = b.tabs.count, w0 = min(220, (b.window.frame.width - 86 - 44) / CGFloat(c0)); await click(80 + w0 * CGFloat(c0) + 19, 22); check("clic en el más", b.tabs.count == c0 + 1)
+        await click(80 + min(220, (b.window.frame.width - 86 - 44) / CGFloat(c0 + 1)) * 2 - 18, 22); check("clic en la equis", b.tabs.count == c0)
+        b.go("https://www.w3schools.com/html/mov_bbb.mp4"); let v = b.cur!; await loaded(v); await wait(3); _ = await js(v, "document.querySelector('video')?.play();0"); await wait(2)
+        check("reproduce vídeo", (await js(v, "document.querySelector('video')?.currentTime") as? Double ?? 0) > 0.5)
+        print("   DRM:", await asyncJs(web, "return await navigator.requestMediaKeySystemAccess('com.apple.fps',[{initDataTypes:['skd','sinf'],videoCapabilities:[{contentType:'video/mp4; codecs=\"avc1.42E01E\"'}]}]).then(a=>a.keySystem,e=>String(e))") ?? "?")
+        let p0 = b.tabs.count; _ = await js(web, "window.open('https://example.org/');0"); await wait(1); check("no se abren ventanas solas", b.tabs.count == p0)
+        Memory.pretend = 4; for t in b.tabs where t !== b.cur { t.seen = .distantPast }
+        let live = b.tabs.filter { $0.web != nil }.count; b.unload(); await wait(2.5); let left = b.tabs.filter { $0.web != nil }.count
+        check("con poca memoria descarga las olvidadas", left < live && left <= 4, "\(live) → \(left)")
+        b.select(wiki); await loaded(wiki); check("y vuelven al pulsarlas", wiki.web?.url?.host == "es.wikipedia.org"); Memory.pretend = nil
+        Store.s.Glow = 100; Store.s.GlowByHour = false; b.select(web); await wait(0.3); b.warm(); await wait(1); await photo("9-calida"); Store.s.Glow = 0; b.warm()
         let n = b.tabs.count; b.close(b.cur!); await wait(0.4); check("cerrar pestaña", b.tabs.count == n - 1)
         let d = b.open("https://github.com/Exvilh/zarpa/releases/download/v2.0.0/Zarpa.zip"); await wait(25) { FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path) && b.tabs.allSatisfy { $0.downloads == 0 } }; _ = d
         check("descargar", FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path)); try? FileManager.default.removeItem(at: out.appendingPathComponent("Zarpa.zip"))

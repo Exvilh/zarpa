@@ -68,8 +68,8 @@ final class TabItem: NSView {
         super.layout()
         let m = bounds.midY
         icon.frame = NSRect(x: 11, y: m - 8, width: 16, height: 16); spin.frame = icon.frame
-        close.frame = NSRect(x: bounds.width - 29, y: m - 11, width: 22, height: 22); close.isHidden = bounds.width < 60 && !tab.selected
-        label.frame = NSRect(x: 35, y: m - 9, width: max(0, bounds.width - 68), height: 18)
+        close.frame = NSRect(x: bounds.width - 29, y: m - 12, width: 22, height: 22); close.isHidden = bounds.width < 60 && !tab.selected
+        label.frame = NSRect(x: 35, y: m - 8, width: max(0, bounds.width - 68), height: 18)
     }
     func refresh() {
         label.stringValue = tab.title; toolTip = tab.title

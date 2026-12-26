@@ -128,7 +128,7 @@ import WebKit
     }
 
     /// Con poca memoria, las pestañas más olvidadas se descargan; al pulsarlas vuelven donde estaban.
-    private func unload() {
+    func unload() {
         guard Memory.saving else { return }
         var alive = tabs.filter { $0.web != nil }.count
         for t in tabs.sorted(by: { $0.seen < $1.seen }) where t !== cur && t.web != nil && !t.loading && !t.fresh && t.downloads == 0 {
@@ -456,6 +456,7 @@ import WebKit
         let night = !Store.s.GlowByHour ? 1 : h >= 23 || h < 6 ? 1 : h >= 18 ? (h - 18) / 5 : h < 8 ? (8 - h) / 2 : 0
         return (Double(Store.s.Glow) * night).rounded() / 100
     }
+    func warm() { applyDark() }
     private func applyDark() {
         glow = glowNow(); Store.saveSettings(); refreshBar(); tellSettings()
         for t in tabs {
@@ -604,6 +605,7 @@ final class SwitchRow: NSStackView {
 @MainActor enum Engine {
     static func prepare(_ p: WKPreferences) {
         let c = WKPreferences.self as AnyObject, set = NSSelectorFromString("_setEnabled:forFeature:")
+        if p.responds(to: NSSelectorFromString("_setColorFilterEnabled:")) { p.setValue(true, forKey: "colorFilterEnabled") }
         guard p.responds(to: set) else { return }
         typealias F = @convention(c) (NSObject, Selector, Bool, NSObject) -> Void
         let f = unsafeBitCast(p.method(for: set), to: F.self)

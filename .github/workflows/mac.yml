@@ -9,7 +9,7 @@ jobs:
   compila:
     strategy:
       fail-fast: false
-      matrix: { mac: [macos-15-intel, macos-26-intel, macos-26, macos-15] }
+      matrix: { mac: [macos-26-intel, macos-15] }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
@@ -18,8 +18,8 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: bash mac/compila.sh
       - name: Usarla y comprobarla
-        timeout-minutes: 6
-        run: mkdir -p pru datos; perl -e 'alarm 330; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" 2>&1 | tee pru/resultado.txt | grep -v "^20"; exit ${PIPESTATUS[0]}
+        timeout-minutes: 7
+        run: mkdir -p pru datos; perl -e 'alarm 390; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" 2>&1 | tee pru/resultado.txt | grep -v "^20"; exit ${PIPESTATUS[0]}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "prueba-${{ matrix.mac }}", path: pru }

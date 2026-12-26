@@ -4,3 +4,5 @@ obj/
 *.user
 
 /mac/sal/
+node_modules/
+.wrangler/

@@ -134,7 +134,7 @@ function ve(id, anima) {
   $('m').classList.remove('b'); $('nada').style.display = '';
   for (const s of document.querySelectorAll('section')) { s.classList.toggle('v', s.id === id); for (const e of s.querySelectorAll('.no')) e.classList.remove('no'); for (const e of s.children) e.style.display = '' }
   document.querySelectorAll('nav a').forEach((a, n) => n === i ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('p').style.opacity = 1; $('p').style.translate = `0 ${i * 44}px`; history.replaceState(0, '', '#' + id);
+  $('p').style.opacity = 1; $('p').style.translate = `0 ${i * 44}px`; history.replaceState(0, '', '#/' + id); // con la barra no coincide con ningún elemento, y el navegador no se desplaza hasta él
   if (id === 'memoria') pide('memoria');
   if (!anima || !otra) return;
   scrollTo(0, 0);
@@ -209,5 +209,5 @@ w.addEventListener('message', e => {
 });
 $('mb').firstChild.style.transform = 'scaleX(0)';
 w.postMessage({ t: 'priv' });
-if (location.search === '?actualiza') { ve('acerca'); history.replaceState(0, '', location.pathname + '#acerca'); pide('actualizar') } else ve(location.hash.slice(1) || 'aspecto');
+if (location.search === '?actualiza') { ve('acerca'); history.replaceState(0, '', location.pathname); pide('actualizar') } else ve(location.hash.replace(/^#\/?/, '') || 'aspecto');
 </script></body></html>

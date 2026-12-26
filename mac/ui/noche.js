@@ -27,7 +27,8 @@
   }
   // Letra clara o fondo oscuro: esa parte ya estaba pensada así y se deja como es.
   function mira(e, dentro) {
-    const s = getComputedStyle(e), f = rgb(s.backgroundColor), hay = f && f.a > .5, t = rgb(s.color), oscuro = hay ? brillo(f) < 118 : t && t.a > .5 && brillo(t) > 178 && (dentro || s.backgroundImage !== 'none' || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()));
+    const s = getComputedStyle(e), f = rgb(s.backgroundColor), tapa = s.maskImage || s.webkitMaskImage || 'none', hay = f && f.a > .5 && tapa === 'none', // con máscara es un icono, no un fondo
+       t = rgb(s.color), oscuro = hay ? brillo(f) < 118 : t && t.a > .5 && brillo(t) > 178 && (dentro || s.backgroundImage !== 'none' || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()));
     const claro = hay ? !oscuro : dentro && t && brillo(t) < 90;
     e.toggleAttribute('zarpa-suyo', !dentro && !!oscuro); e.toggleAttribute('zarpa-otra', dentro && !!claro);
     return dentro ? !claro : !!oscuro;
@@ -58,16 +59,22 @@
     if (!motor && !arriba) return;
     enciende(quiere && !ya);
     if (activo) { nuevos.add(document.body); cita() }
+    ilumina();
   }
 
   // ── Luz cálida: el negro sigue negro y el blanco se vuelve crema. Con un vídeo en marcha se aparta. ──
   let capa = null, conVideo = false;
   function ilumina() {
     if (!arriba || !raiz()) return;
-    if (luz <= .01 || conVideo || !motor && activo) { capa?.remove(); return }
+    if (luz <= .01 || conVideo) { capa?.remove(); return }
     capa ??= document.createElement('zarpa-luz');
-    const m = v => Math.round(255 - (255 - v) * luz);
-    capa.style.cssText = `all:initial;-apple-color-filter:none;position:fixed;inset:0;z-index:2147483647;pointer-events:none;mix-blend-mode:multiply;background:rgb(${m(250)},${m(190)},${m(118)})`;
+    let c = [250, 190, 118].map(v => 1 - (1 - v / 255) * luz), modo = 'multiply';
+    if (!motor && activo) {
+      // La página está vista en negativo: teñirla por encima es aclararla con el color contrario.
+      const [r, g, b] = c; modo = 'screen';
+      c = [-.574 * r + 1.43 * g + .144 * b, .426 * r + .43 * g + .144 * b, .426 * r + 1.43 * g - .856 * b].map(v => 1 - Math.min(1, Math.max(0, v)));
+    }
+    capa.style.cssText = `all:initial;-apple-color-filter:none;position:fixed;inset:0;z-index:2147483647;pointer-events:none;mix-blend-mode:${modo};background:rgb(${c.map(v => Math.round(v * 255))})`;
     if (!capa.isConnected) raiz().append(capa);
   }
   const vivos = new Set;

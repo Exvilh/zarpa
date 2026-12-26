@@ -1,0 +1,44 @@
+# Con cada etiqueta vX.Y.Z compila Zarpa para Windows y para Mac y publica las dos a la vez.
+# Si una de las dos falla, no se publica ninguna.
+name: Publicar
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Compilar
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/Zarpa.csproj)).Project.PropertyGroup.Version | Select-Object -First 1
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "La etiqueta es $env:GITHUB_REF_NAME y el proyecto dice $v" }
+          node pruebas/trampas.cjs; if ($LASTEXITCODE) { exit 1 }
+          dotnet publish src -c Release -o sal/Zarpa -v q -nologo; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item LICENSE sal/Zarpa
+          Compress-Archive sal/Zarpa Zarpa.zip -CompressionLevel Optimal
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: Zarpa.zip, if-no-files-found: error }
+  mac:
+    uses: ./.github/workflows/mac.yml
+  publica:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v5
+        with: { path: sal }
+      - name: Subir las dos y publicar
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Zarpa ${GITHUB_REF_NAME#v}" --notes-file novedades.md sal/windows/Zarpa.zip sal/mac/Zarpa-mac.zip
+          test "$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets|length')" = 2
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

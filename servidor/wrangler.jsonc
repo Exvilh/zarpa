@@ -1,0 +1,9 @@
+{
+  "name": "zarpa-cuentas",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": false }, // no se guarda registro de quién se conecta
+  "durable_objects": { "bindings": [{ "name": "CUENTAS", "class_name": "Cuenta" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Cuenta"] }],
+  "ratelimits": [{ "name": "FRENO", "namespace_id": "2100", "simple": { "limit": 20, "period": 60 } }]
+}
