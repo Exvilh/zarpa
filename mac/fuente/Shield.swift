@@ -96,6 +96,7 @@ import WebKit
         c.removeAllContentRuleLists(); c.removeAllUserScripts()
         func add(_ js: String, page: Bool, all: Bool) { c.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: !all, in: page ? .page : world)) }
         add(prelude, page: false, all: true)
+        add(Browser.keysJs, page: false, all: false)
         if ads {
             for l in lists { c.add(l) }
             let web = "if(/^(https?|about|blob|data):$/.test(location.protocol)){"

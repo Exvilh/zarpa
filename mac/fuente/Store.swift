@@ -9,6 +9,7 @@ struct Settings: Codable {
     var SafeBrowsing = false            // avisos de webs fraudulentas
     var HidePrint = true                // huella digital
     var ClearOnExit = false
+    var KeepKeys = true                 // ofrecer guardar y rellenar contraseñas
     var SaveMemory: Bool?               // nil: lo decide la memoria del equipo
     var Theme = "zarpa"
     var ThemeDaily = false
@@ -41,7 +42,7 @@ struct Settings: Codable {
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) { if let x = try? c.decodeIfPresent(T.self, forKey: k) { v = x } }
-        get(.DarkOn, &DarkOn); get(.AdsBlocked, &AdsBlocked); get(.SafeBrowsing, &SafeBrowsing); get(.HidePrint, &HidePrint); get(.ClearOnExit, &ClearOnExit)
+        get(.DarkOn, &DarkOn); get(.AdsBlocked, &AdsBlocked); get(.SafeBrowsing, &SafeBrowsing); get(.HidePrint, &HidePrint); get(.ClearOnExit, &ClearOnExit); get(.KeepKeys, &KeepKeys)
         SaveMemory = try? c.decodeIfPresent(Bool.self, forKey: .SaveMemory)
         get(.Theme, &Theme); get(.ThemeDaily, &ThemeDaily); get(.Wallpaper, &Wallpaper); get(.WallpaperDim, &WallpaperDim)
         get(.UpdateNotice, &UpdateNotice); get(.UpdateChecked, &UpdateChecked); get(.ListsChecked, &ListsChecked); get(.PrintKey, &PrintKey)

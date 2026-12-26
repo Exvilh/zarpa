@@ -14,7 +14,7 @@ lipo -create $S/listas-arm64/zarpa-listas $S/listas-x64/zarpa-listas -output "$C
 codesign -f -s - "$C/Helpers/zarpa-listas"
 
 sed "s/VERSION/$V/" mac/Info.plist > "$C/Info.plist"; cp LICENSE "$C/Resources/"; cp servidor/direccion.txt "$C/Resources/cuentas.txt"
-cp src/ui/{inicio,ajustes,historial}.html src/ui/{base,fondos}.css src/ui/widgets.js mac/ui/noche.js src/escudo/{guardia,youtube}.js "$C/Resources/ui/"
+cp src/ui/{inicio,ajustes,historial}.html src/ui/{base,fondos}.css src/ui/{widgets,claves}.js mac/ui/noche.js src/escudo/{guardia,youtube}.js "$C/Resources/ui/"
 for n in 16 32 128 256 512; do sips -z $n $n mac/icono.png --out $S/icono.iconset/icon_${n}x$n.png >/dev/null; sips -z $((n*2)) $((n*2)) mac/icono.png --out $S/icono.iconset/icon_${n}x$n@2x.png >/dev/null; done
 iconutil -c icns $S/icono.iconset -o "$C/Resources/Zarpa.icns"
 "$C/Helpers/zarpa-listas" "$C/Resources/listas" | tail -6

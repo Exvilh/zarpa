@@ -40,7 +40,7 @@ import WebKit
         check("el tiempo", (await js(home, "!!document.querySelector('.wt')") as? Bool) == true)
         await photo("1-inicio")
         let set = b.open(Pages.settings); await loaded(set)
-        check("ajustes", await js(set, "document.querySelectorAll('nav a').length") as? Int == 8)
+        check("ajustes", await js(set, "document.querySelectorAll('nav a').length") as? Int == 9)
         await photo("2-ajustes")
         _ = await js(set, "pide('tono','vivo');pide('tema','electrico');0"); await wait(1); check("cambiar de tono", Themes.tone.id == "vivo" && Themes.current.id == "electrico"); await photo("3-vivo")
         _ = await js(set, "pide('tono','claro');0"); await wait(1); await photo("4-claro")
@@ -82,6 +82,40 @@ import WebKit
         check("con poca memoria descarga las olvidadas", left < live && left <= 4, "\(live) → \(left)")
         b.select(wiki); await loaded(wiki); check("y vuelven al pulsarlas", wiki.web?.url?.host == "es.wikipedia.org"); Memory.pretend = nil
         Store.s.Glow = 100; Store.s.GlowByHour = false; b.select(web); await wait(0.3); b.warm(); await wait(1); await photo("9-calida"); Store.s.Glow = 0; b.warm()
+        // Contraseñas: con el ratón, en webs de mentira
+        let login = b.open("http://127.0.0.1:8790/normal"); await loaded(login, 8)
+        func press(_ s: String) async {
+            guard let r = await js(login, "(()=>{const r=document.querySelector('\(s)').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()") as? [Double] else { check("está \(s)", false); return }
+            await click(b.views.frame.minX + r[0], b.views.frame.minY + r[1])
+        }
+        func rows() -> [String] { b.keyBox.isHidden ? [] : b.keyBox.subviews.compactMap { ($0 as? RowButton)?.accessibilityLabel() } }
+        func choose(_ n: String) async {
+            guard !b.keyBox.isHidden, let r = b.keyBox.subviews.first(where: { ($0 as? RowButton)?.accessibilityLabel() == n }) else { check("sale «\(n)»", false, "\(rows())"); return }
+            await click(b.keyBox.frame.minX + r.frame.midX, b.keyBox.frame.minY + r.frame.midY); await wait(0.4)
+        }
+        func enter(_ path: String, _ values: String) async { _ = await js(login, "location.href='\(path)';0"); await loaded(login, 8); _ = await js(login, "(()=>{const v=\(values),i=[...document.querySelectorAll('form input:not([type=search]):not([type=hidden])')];v.forEach((x,n)=>i[n].value=x);document.querySelector('form').requestSubmit()})();0"); await loaded(login, 8); await wait(1) }
+        await press("[name=pw]"); check("sin nada guardado no molesta", rows().isEmpty)
+        await enter("/normal", "['ana','mala']"); check("si falla, no pregunta", !b.notice.contains("¿"), b.notice)
+        await enter("/normal", "['ana','Clave\"1<b>']"); check("pregunta al entrar", b.notice.hasPrefix("¿Guardar la contraseña de ana en 127.0.0.1"), b.notice); await photo("11-guardar")
+        b.answer(); await wait(4) { !Keys.all.isEmpty }; check("la guarda en el Llavero", Keys.all.count == 1 && !Keys.denied)
+        let raw = (try? Data(contentsOf: Store.dir.appendingPathComponent("claves.bin"))) ?? Data(); check("en el disco no se lee", !raw.isEmpty && raw.range(of: Data("Clave".utf8)) == nil && raw.range(of: Data("ana".utf8)) == nil)
+        Keys.forget(); check("se vuelve a leer", await Keys.open() && Keys.find("http://127.0.0.1:8790", "ana")?.Pass == "Clave\"1<b>")
+        _ = await js(login, "location.href='/normal';0"); await loaded(login, 8); await press("[name=pw]"); check("ofrece la cuenta", rows() == ["ana", "Contraseñas guardadas"], "\(rows())"); await photo("12-rellenar")
+        await choose("ana"); check("rellena los dos campos", await js(login, "document.querySelector('[name=user]').value+'/'+document.querySelector('[name=pw]').value") as? String == "ana/Clave\"1<b>")
+        _ = await js(login, "location.href='/cambio';0"); await loaded(login, 8); await press("[name=p1]"); await choose("Usar una contraseña segura")
+        let made = await js(login, "[...document.querySelectorAll('[type=password]')].map(i=>i.value).join()") as? String ?? ""; check("inventa una y la repite", made.count == 42 && made.hasPrefix(",") && made.dropFirst().prefix(20) == made.suffix(20), made)
+        _ = await js(login, "document.querySelector('form').requestSubmit();0"); await loaded(login, 8); await wait(1); check("pregunta si la cambia", b.notice.hasPrefix("¿Cambiar la contraseña guardada de ana"), b.notice); b.answer(); await wait(1)
+        check("la cambia", Keys.all.count == 1 && Keys.all[0].Pass == String(made.suffix(20)))
+        _ = await js(login, "location.href='/spa';0"); await loaded(login, 8); await press("input"); await choose("ana"); await press("#b"); check("una web tipo React se entera", (await js(login, "window.react") as? String)?.contains(String(made.suffix(20))) == true)
+        _ = await js(login, "location.href='/marco';0"); await loaded(login, 8); await click(b.views.frame.minX + 200, b.views.frame.minY + 250); check("dentro de un marco, no", rows().isEmpty)
+        _ = await js(login, "location.href='/tarjeta';0"); await loaded(login, 8); await press("[name=cvv]"); check("en una tarjeta, no", rows().isEmpty)
+        let csv = await Keys.bring("name,url,username,password,note\r\nuno,https://www.uno.com/login,ana,\"a,b\"\"c\",\"dos\nlineas\"\r\nand,android://k@com.x/,ana,z,\r\ndos,https://dos.com/,,solo,\r\n")
+        check("trae las de Chrome", csv?.read == 2 && csv?.new == 2 && Keys.find("https://uno.com", "ana")?.Pass == "a,b\"c" && Keys.matching("https://m.uno.com").isEmpty, "\(String(describing: csv))")
+        let whole = Keys.export(), again = await Keys.bring(whole); check("lo que lleva se puede traer", again?.read == 3 && again?.new == 0)
+        b.keyTrust = Date().addingTimeInterval(60) // aquí no hay nadie que ponga el dedo
+        let kept = b.open(Pages.settings + "#/claves"); await loaded(kept); _ = await js(kept, "[...document.querySelectorAll('#cll .f')].find(f=>f.textContent.includes('uno.com')).querySelector('button').click();0"); await wait(0.8)
+        check("ajustes las enseña", await js(kept, "document.querySelectorAll('#cll .f').length+' '+document.querySelector('#cll code')?.textContent") as? String == "3 a,b\"c"); await photo("13-claves")
+        b.close(kept); Keys.wipe()
         let n = b.tabs.count; b.close(b.cur!); await wait(0.4); check("cerrar pestaña", b.tabs.count == n - 1)
         let d = b.open("https://github.com/Exvilh/zarpa/releases/download/v2.0.0/Zarpa.zip"); await wait(25) { FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path) && b.tabs.allSatisfy { $0.downloads == 0 } }; _ = d
         check("descargar", FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path)); try? FileManager.default.removeItem(at: out.appendingPathComponent("Zarpa.zip"))

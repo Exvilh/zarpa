@@ -56,8 +56,9 @@ public partial class MainWindow : Window
         RefreshShields();
         SizeChanged += (_, _) => TabList.MaxWidth = Math.Max(120, ActualWidth - 260);
         StateChanged += (_, _) => FitFrame();
-        Deactivated += (_, _) => SuggestPop.IsOpen = false;
-        PreviewKeyDown += Keys;
+        Deactivated += (_, _) => SuggestPop.IsOpen = KeyPop.IsOpen = false;
+        _keyOut.Tick += (_, _) => { _keyOut.Stop(); KeyPop.IsOpen = false; };
+        PreviewKeyDown += OnKeys;
         Closing += (_, e) =>
         {
             // El control WebView2 cierra la ventana entera cuando una web hace window.close(); aquí solo debe cerrarse su pestaña.
@@ -416,6 +417,7 @@ public partial class MainWindow : Window
         if (!_tabs.Contains(t) && t != _spare) return; // cerrada mientras se creaba
         Wire(t, v.CoreWebView2);
         _guarded ??= _guard!(v.CoreWebView2.Profile);
+        await v.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(KeysJs);
         await SetNightScriptAsync(t);
         if (t.Url != StartUrl || !navigate) await _guarded; // ninguna web se abre sin el escudo
         if (navigate && _tabs.Contains(t)) Start(v);
@@ -423,7 +425,7 @@ public partial class MainWindow : Window
 
     void Wire(Tab t, CoreWebView2 c)
     {
-        c.Settings.IsPasswordAutosaveEnabled = true;
+        c.Settings.IsPasswordAutosaveEnabled = false; // de eso se encarga Keys
         c.Settings.IsGeneralAutofillEnabled = true;
         c.Settings.IsStatusBarEnabled = true;
         c.Settings.IsReputationCheckingRequired = Store.S.SafeBrowsing;
@@ -435,6 +437,7 @@ public partial class MainWindow : Window
         c.WebMessageReceived += (_, e) =>
         {
             if (e.Source.StartsWith(Internal)) OnInternalMessage(t, c, e.WebMessageAsJson);
+            else if (e.WebMessageAsJson is { Length: < 5000 } text && text.StartsWith("{\"t\":\"clave\"")) { using var d = JsonDocument.Parse(text); OnKeyMessage(t, c, e.Source, d.RootElement); }
             else if (t == _cur && !_adding && Extensions.StoreId(e.Source) is { } id) Dispatcher.BeginInvoke(async () => await AddFromStoreAsync(id));
         };
 
@@ -445,6 +448,7 @@ public partial class MainWindow : Window
         {
             if (t.Fresh && Shield.IsAdPopup(e.Uri, t.Opener)) { e.Cancel = true; Dispatcher.BeginInvoke(async () => await CloseAsync(t)); return; }
             t.Loading = true;
+            if (t == _keyTab) { KeyPop.IsOpen = false; _keyQuiet = default; }
             if (t == _cur) RefreshBar();
             _ = SyncDarkAsync(t, e.Uri);
         };
@@ -457,6 +461,7 @@ public partial class MainWindow : Window
         c.NavigationCompleted += (_, e) =>
         {
             t.Loading = false;
+            if (t.Entering != null) _ = AfterEnteringAsync(t);
             if (c.Source.StartsWith("http")) t.Fresh = false;
             if (t == _cur) RefreshBar();
             if (e.WebErrorStatus == CoreWebView2WebErrorStatus.HostNameNotResolved && Store.S.SecureDns)
@@ -488,7 +493,7 @@ public partial class MainWindow : Window
         c.IsMutedChanged += (_, _) => t.Muted = c.IsMuted;
         c.ContainsFullScreenElementChanged += (_, _) => { if (t == _cur) SetFullScreen(c.ContainsFullScreenElement); };
         // Aplazado para no destruir la vista dentro de su propio evento.
-        c.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(async () => await CloseAsync(t));
+        c.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(async () => { OfferKey(t); await CloseAsync(t); }); // las ventanitas de acceso se cierran solas al entrar
         c.ProcessFailed += (_, e) =>
         {
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
@@ -961,11 +966,14 @@ public partial class MainWindow : Window
         Quit();
     }
 
-    void ShowInfo(string text, string? action = null, Action? run = null)
+    Action? _infoOther;
+    void ShowInfo(string text, string? action = null, Action? run = null, string? other = null, Action? runOther = null)
     {
         InfoText.Text = text;
         _infoAction = run;
         _offering = false;
+        (InfoNo.Content, _infoOther) = (other, runOther);
+        InfoNo.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
         InfoAct.Content = action;
         InfoAct.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
         if (Info.Visibility != Visibility.Visible) Motion.Enter(Info, -14);
@@ -974,7 +982,9 @@ public partial class MainWindow : Window
     void InfoClose_Click(object s, RoutedEventArgs e) => Info.Visibility = Visibility.Collapsed;
     void InfoAct_Click(object s, RoutedEventArgs e) { Info.Visibility = Visibility.Collapsed; _infoAction?.Invoke(); }
 
-    void ClosePopups() => DarkPop.IsOpen = AdsPop.IsOpen = MenuPop.IsOpen = SuggestPop.IsOpen = false;
+    void InfoNo_Click(object s, RoutedEventArgs e) { Info.Visibility = Visibility.Collapsed; _infoOther?.Invoke(); }
+
+    void ClosePopups() => KeyPop.IsOpen = DarkPop.IsOpen = AdsPop.IsOpen = MenuPop.IsOpen = SuggestPop.IsOpen = false;
 
     // ───────── Páginas propias ─────────
 
@@ -1068,6 +1078,7 @@ public partial class MainWindow : Window
                 case "luz": Store.S.Glow = Math.Clamp(m.GetProperty("v").GetInt32(), 0, 100); await RefreshGlowAsync(); return;
                 case "entrar" or "salir" or "borrarcuenta" or "sincronizar": await OnAccountOrderAsync(op.GetString()!, m); return;
                 case "memoria": TellMemory(); return;
+                case { } x when x.EndsWith("clave") || x.EndsWith("claves"): await OnKeyOrderAsync(x, m); return;
                 case "listas": Update_Click(this, new RoutedEventArgs()); return;
                 case "limpiar": _ = Dispatcher.BeginInvoke(() => Clear_Click(this, new RoutedEventArgs())); return;
                 case "recuperar": Store.S.AppsHidden.Clear(); Store.SaveSettings(); TellStart(); break;
@@ -1111,6 +1122,7 @@ public partial class MainWindow : Window
                 case "GlowByHour": Store.S.GlowByHour = on; await RefreshGlowAsync(); break;
                 case "AdsBlocked": Store.S.AdsBlocked = on; await ApplyAdsAsync(false); break;
                 case "UpdateNotice": Store.S.UpdateNotice = on; break;
+                case "KeepKeys": Store.S.KeepKeys = on; break;
                 case "ClearOnExit": Store.S.ClearOnExit = on; break;
                 case "SafeBrowsing": Store.S.SafeBrowsing = on; restart = true; break;
                 case "BlockThirdParty": Store.S.BlockThirdParty = on; restart = true; break;
@@ -1136,7 +1148,7 @@ public partial class MainWindow : Window
         var s = Store.S;
         Tell(SettingsUrl, new
         {
-            s.SafeBrowsing, s.BlockThirdParty, s.SecureDns, s.HidePrint, s.ClearOnExit, s.ThemeDaily, s.UpdateNotice, s.ToneWebs, s.Motion, s.ShowClock, s.ShowApps, s.ShowUsed, s.DarkOn, s.GlowByHour, s.AdsBlocked, s.DarkOff, s.AdsAllowed, s.Glow, Hidden = s.AppsHidden.Count,
+            s.SafeBrowsing, s.BlockThirdParty, s.SecureDns, s.HidePrint, s.KeepKeys, s.ClearOnExit, s.ThemeDaily, s.UpdateNotice, s.ToneWebs, s.Motion, s.ShowClock, s.ShowApps, s.ShowUsed, s.DarkOn, s.GlowByHour, s.AdsBlocked, s.DarkOff, s.AdsAllowed, s.Glow, Hidden = s.AppsHidden.Count,
             Tone = Themes.Tone.Id, Tones = Themes.Tones.Select(t => new { t.Id, t.Name, Css = Themes.Preview(t) }), SaveMemory = Memory.Saving, Dns = s.DnsProvider,
             Theme = Themes.Current.Id, Color = Themes.Current.A, Themes = Themes.All.Select(t => new { t.Id, t.Name, t.A, t.B }),
             Wall = Wallpaper.Data, Walls = Wallpaper.All.Select(x => new { x.Id, x.Name }),
@@ -1273,7 +1285,7 @@ public partial class MainWindow : Window
     void Max_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Close_Click(object s, RoutedEventArgs e) => Quit();
 
-    async void Keys(object s, KeyEventArgs e)
+    async void OnKeys(object s, KeyEventArgs e)
     {
         if (_env == null) return;
         var m = Keyboard.Modifiers;
@@ -1298,6 +1310,7 @@ public partial class MainWindow : Window
         else if (m == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             if (k is Key.T) run = Do(() => Reopen_Click(null, null));
+            else if (k is Key.L) run = FillFirstKeyAsync;
             else if (k is Key.Tab) run = () => Step(-1);
         }
         else if (m == ModifierKeys.Alt)

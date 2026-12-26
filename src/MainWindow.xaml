@@ -114,6 +114,7 @@
     <Border x:Name="Info" Grid.Row="3" Background="{DynamicResource Hover}" Padding="14,4" Visibility="Collapsed">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Height="26" FontSize="9" Content="&#xE8BB;" Click="InfoClose_Click" AutomationProperties.Name="Cerrar aviso"/>
+        <Button x:Name="InfoNo" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="26" Foreground="{DynamicResource Dim}" Click="InfoNo_Click" Visibility="Collapsed"/>
         <Button x:Name="InfoAct" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="26" Foreground="{DynamicResource Accent}" Click="InfoAct_Click"/>
         <TextBlock x:Name="InfoText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
@@ -143,6 +144,10 @@
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
       </Border>
+    </Popup>
+
+    <Popup x:Name="KeyPop" Placement="Relative" AllowsTransparency="True" StaysOpen="True">
+      <Border x:Name="KeyBox" Style="{StaticResource PanelBox}"><StackPanel x:Name="KeyList"/></Border>
     </Popup>
 
     <Popup x:Name="DarkPop" PlacementTarget="{Binding ElementName=DarkBtn}" Placement="Bottom" HorizontalOffset="-250" AllowsTransparency="True" StaysOpen="False">

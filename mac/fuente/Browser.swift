@@ -5,6 +5,8 @@ import WebKit
     var title = "Nueva pestaña", url = "", icon: NSImage?, web: WKWebView?, state: Any?
     var selected = false, loading = false, fresh = false, opener: URL?, equipped = "", host = "", seen = Date(), downloads = 0
     var watch: [NSKeyValueObservation] = []
+    var who: (site: String, user: String, when: Date)? // el nombre escrito en una página que aún no pide la contraseña
+    var entering: Login? // lo que se acaba de enviar, hasta saber si ha valido
     init(_ u: String) { url = u }
 }
 
@@ -16,11 +18,13 @@ import WebKit
     var tabs: [Tab] = []
     private(set) var cur: Tab?
     let window: NSWindow
-    private let root = Box("fondo"), bar = Box("alto"), favs = Box("alto"), info = Box("toque"), views = Box("pag"), wick = Wick(), suggest = Box("alto", radius: 14), addrBox = Box("fondo", radius: 16)
+    let views = Box("pag"), keyBox = Box("alto", radius: 14)
+    var keyTurn: UUID?, keyOut: Task<Void, Never>?, keyMax = 0, keyQuiet = Date.distantPast, keyTrust = Date.distantPast // recién rellenado no se vuelve a ofrecer; confirmada la identidad, vale dos minutos
+    private let root = Box("fondo"), bar = Box("alto"), favs = Box("alto"), info = Box("toque"), wick = Wick(), suggest = Box("alto", radius: 14), addrBox = Box("fondo", radius: 16)
     private var strip: TabStrip!
     private var back: IconButton!, fwd: IconButton!, reload: IconButton!, star: IconButton!, ads: IconButton!, dark: IconButton!, menu: IconButton!, infoClose: IconButton!
-    private let addr = AddressField(), lock = NSImageView(), infoText = NSTextField(labelWithString: ""), infoAct = NSButton(title: "", target: nil, action: nil), findField = NSSearchField()
-    private var infoRun: (() -> Void)?, options: [Page] = [], pick = -1, typing = false, closed: [String] = [], full = false, timer: Timer?, glow = -1.0
+    private let addr = AddressField(), lock = NSImageView(), infoText = NSTextField(labelWithString: ""), infoAct = NSButton(title: "", target: nil, action: nil), infoNo = NSButton(title: "", target: nil, action: nil), findField = NSSearchField()
+    private var infoRun: (() -> Void)?, infoOther: (() -> Void)?, options: [Page] = [], pick = -1, typing = false, closed: [String] = [], full = false, timer: Timer?, glow = -1.0
     private let pages = Pages(), store: WKWebsiteDataStore
     private var updateText = "", updateState = ""
 
@@ -62,13 +66,13 @@ import WebKit
         addr.setAccessibilityLabel("Dirección o búsqueda")
         addr.focused = { [weak self] on in guard let s = self else { return }; Motion.run(0.18) { s.addrBox.layer?.borderColor = (on ? Themes.c("color") : .clear).cgColor }; if !on { s.typing = false; s.hideSuggest(); s.refreshBar() } }
         addrBox.layer?.borderWidth = 1.5; addrBox.layer?.borderColor = .clear
-        infoAct.isBordered = false; infoAct.target = self; infoAct.action = #selector(infoHit); infoText.lineBreakMode = .byTruncatingTail
+        infoAct.isBordered = false; infoAct.target = self; infoAct.action = #selector(infoHit); infoNo.isBordered = false; infoNo.isHidden = true; infoNo.target = self; infoNo.action = #selector(infoNoHit); infoText.lineBreakMode = .byTruncatingTail
         findField.placeholderString = "Buscar en la página"; findField.target = self; findField.action = #selector(findHit); findField.isHidden = true
         for v in [lock, addr, star!] as [NSView] { addrBox.addSubview(v) }
         for v in [back!, fwd!, reload!, addrBox, ads!, dark!, menu!] as [NSView] { bar.addSubview(v) }
-        for v in [infoText, infoAct, infoClose!, findField] as [NSView] { info.addSubview(v) }
-        for v in [views, strip!, bar, favs, info, wick, suggest] as [NSView] { root.addSubview(v) }
-        info.isHidden = true; suggest.isHidden = true; suggest.layer?.borderWidth = 1
+        for v in [infoText, infoAct, infoNo, infoClose!, findField] as [NSView] { info.addSubview(v) }
+        for v in [views, strip!, bar, favs, info, wick, keyBox, suggest] as [NSView] { root.addSubview(v) }
+        info.isHidden = true; suggest.isHidden = true; suggest.layer?.borderWidth = 1; keyBox.isHidden = true; keyBox.layer?.borderWidth = 1
         refreshFavorites()
         root.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: root)
@@ -90,9 +94,9 @@ import WebKit
         for (n, b) in [menu!, dark!, ads!].enumerated() { b.frame = NSRect(x: W - 42 - CGFloat(n) * 36, y: 5, width: 34, height: 32) }
         addrBox.frame = NSRect(x: 122, y: 5, width: max(80, W - 122 - 122), height: 32)
         lock.frame = NSRect(x: 12, y: 8, width: 16, height: 16); addr.frame = NSRect(x: 36, y: 7, width: addrBox.frame.width - 76, height: 19); star.frame = NSRect(x: addrBox.frame.width - 34, y: 2, width: 30, height: 28)
-        infoAct.sizeToFit(); infoClose.frame = NSRect(x: W - 36, y: 4, width: 26, height: 26); infoAct.frame = NSRect(x: W - 48 - infoAct.frame.width, y: 7, width: infoAct.frame.width, height: 20)
+        infoAct.sizeToFit(); infoNo.sizeToFit(); infoClose.frame = NSRect(x: W - 36, y: 4, width: 26, height: 26); let no: CGFloat = infoNo.isHidden ? 0 : infoNo.frame.width + 14; infoNo.frame = NSRect(x: W - 48 - infoNo.frame.width, y: 7, width: infoNo.frame.width, height: 20); infoAct.frame = NSRect(x: W - 48 - no - infoAct.frame.width, y: 7, width: infoAct.frame.width, height: 20)
         infoText.frame = NSRect(x: 16, y: 8, width: max(0, infoAct.frame.minX - 30), height: 18); findField.frame = NSRect(x: 12, y: 5, width: 280, height: 24)
-        placeSuggest()
+        placeSuggest(); hideKeys()
     }
 
     func paint() {
@@ -101,7 +105,7 @@ import WebKit
         for b in [root, bar, favs, info, views, suggest, addrBox] { b.paint() }
         suggest.layer?.borderColor = Themes.c("linea").cgColor
         for b in [back!, fwd!, reload!, menu!, infoClose!] { b.paint() }
-        addr.textColor = Themes.c("texto"); lock.contentTintColor = Themes.c("tenue"); infoText.textColor = Themes.c("texto"); infoAct.contentTintColor = Themes.c("color")
+        addr.textColor = Themes.c("texto"); lock.contentTintColor = Themes.c("tenue"); infoText.textColor = Themes.c("texto"); infoAct.contentTintColor = Themes.c("color"); infoNo.contentTintColor = Themes.c("tenue")
         addr.placeholderAttributedString = NSAttributedString(string: "Busca en Google o escribe una dirección", attributes: [.foregroundColor: Themes.c("tenue"), .font: NSFont.systemFont(ofSize: 14)])
         strip.refresh(); refreshFavorites(); refreshBar()
         for t in tabs { t.web?.underPageBackgroundColor = backOf(t.url) }
@@ -165,7 +169,7 @@ import WebKit
         for x in tabs { x.selected = x === t; if x !== t { x.web?.isHidden = true } }
         if t.web == nil { create(t) }
         t.web?.frame = views.bounds; t.web?.isHidden = false
-        typing = false; strip.sync(); refreshBar(); hideSuggest()
+        typing = false; strip.sync(); refreshBar(); hideSuggest(); hideKeys()
         if t.url.hasPrefix(Pages.start) { window.makeFirstResponder(addr) } else { window.makeFirstResponder(t.web) }
     }
 
@@ -262,6 +266,7 @@ import WebKit
         return !r.canShowMIMEType || h.lowercased().hasPrefix("attachment") ? .download : .allow
     }
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        if w === cur?.web { hideKeys(); keyQuiet = .distantPast }
         guard let t = tab(w), let u = w.url, u.scheme?.hasPrefix("http") == true else { return }
         // Un vídeo o una imagen sueltos no traen título ni avisan de que han terminado: llevan el nombre del archivo.
         Task { try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -270,7 +275,7 @@ import WebKit
     }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         guard let t = tab(w), let u = w.url, u.scheme?.hasPrefix("http") == true else { return }
-        t.fresh = false
+        t.fresh = false; afterEntering(t)
         let h = u.host ?? ""
         Store.visit(u.absoluteString, w.title ?? "", arriving: h != t.host); if h != t.host { t.icon = nil }; t.host = h
         Task {
@@ -306,7 +311,7 @@ import WebKit
         if a.modifierFlags.contains(.command) { strip.sync() } else { select(t) }
         return t.web
     }
-    func webViewDidClose(_ w: WKWebView) { if let t = tab(w) { close(t) } }
+    func webViewDidClose(_ w: WKWebView) { if let t = tab(w) { offerKey(t); close(t) } }
     private func alert(_ w: WKWebView, _ text: String, cancel: Bool, field: NSTextField? = nil) async -> Bool {
         let a = NSAlert(); a.messageText = w.url?.host ?? "Esta página"; a.informativeText = String(text.prefix(2000)); a.addButton(withTitle: "Aceptar"); if cancel { a.addButton(withTitle: "Cancelar") }; a.accessoryView = field
         return await a.beginSheetModal(for: window) == .alertFirstButtonReturn
@@ -413,12 +418,15 @@ import WebKit
     }
     @objc private func removeFavorite(_ i: NSMenuItem) { Store.favorites.removeAll { $0.Url == i.representedObject as? String }; Store.saveFavorites(); refreshFavorites(); refreshBar(); layout() }
 
-    func say(_ text: String, _ action: String? = nil, _ run: (() -> Void)? = nil) {
-        findField.isHidden = true; infoText.isHidden = false; infoText.stringValue = text; infoAct.title = action ?? ""; infoAct.isHidden = action == nil; infoRun = run
+    func say(_ text: String, _ action: String? = nil, _ run: (() -> Void)? = nil, _ other: String? = nil, _ runOther: (() -> Void)? = nil) {
+        findField.isHidden = true; infoText.isHidden = false; infoText.stringValue = text; infoAct.title = action ?? ""; infoAct.isHidden = action == nil; infoRun = run; infoNo.title = other ?? ""; infoNo.isHidden = other == nil; infoOther = runOther
         let was = info.isHidden; info.isHidden = false; layout()
         if was { info.alphaValue = 0; Motion.run(0.2) { info.animator().alphaValue = 1 } }
     }
+    var notice: String { info.isHidden ? "" : infoText.stringValue } // para las pruebas
+    func answer() { infoHit() }
     func hideInfo() { info.isHidden = true; layout(); if !findField.isHidden { findField.isHidden = true; window.makeFirstResponder(cur?.web) } }
+    @objc private func infoNoHit() { let r = infoOther; hideInfo(); r?() }
     @objc private func infoHit() { let r = infoRun; hideInfo(); r?() }
     func find() { say(""); infoText.isHidden = true; findField.isHidden = false; window.makeFirstResponder(findField) }
     @objc private func findHit() { let q = findField.stringValue; guard !q.isEmpty, let w = cur?.web else { return }; Task { let c = WKFindConfiguration(); c.wraps = true; let r = try? await w.find(q, configuration: c); findField.textColor = r?.matchFound == true ? nil : .systemRed } }
@@ -504,7 +512,7 @@ import WebKit
 
     // ───────── Páginas propias ─────────
 
-    private func tell(_ page: String, _ d: [String: Any]) { let s = json(d); for t in tabs where t.url.hasPrefix(page) { t.web?.evaluateJavaScript("window.zarpaDice?.(\(s));0") } }
+    func tell(_ page: String, _ d: [String: Any]) { let s = json(d); for t in tabs where t.url.hasPrefix(page) { t.web?.evaluateJavaScript("window.zarpaDice?.(\(s));0") } }
     func tellStart() { tell(Pages.start, Pages.startData) }
     private func tellSettings() {
         let s = Store.s, f = DateFormatter(); f.locale = Locale(identifier: "es"); f.dateFormat = "d 'de' MMMM 'de' yyyy"
@@ -515,7 +523,7 @@ import WebKit
             if let l = Account.lastSync { x["hace"] = Int(-l.timeIntervalSinceNow / 60) }
             c = x
         }
-        tell(Pages.settings, ["Cuenta": c, "Mac": true, "SafeBrowsing": s.SafeBrowsing, "HidePrint": s.HidePrint, "ClearOnExit": s.ClearOnExit, "ThemeDaily": s.ThemeDaily, "UpdateNotice": s.UpdateNotice, "Motion": s.Motion, "ShowClock": s.ShowClock, "ShowApps": s.ShowApps, "ShowUsed": s.ShowUsed, "DarkOn": s.DarkOn, "GlowByHour": s.GlowByHour, "AdsBlocked": s.AdsBlocked, "SaveMemory": Memory.saving,
+        tell(Pages.settings, ["Cuenta": c, "Mac": true, "SafeBrowsing": s.SafeBrowsing, "HidePrint": s.HidePrint, "KeepKeys": s.KeepKeys, "ClearOnExit": s.ClearOnExit, "ThemeDaily": s.ThemeDaily, "UpdateNotice": s.UpdateNotice, "Motion": s.Motion, "ShowClock": s.ShowClock, "ShowApps": s.ShowApps, "ShowUsed": s.ShowUsed, "DarkOn": s.DarkOn, "GlowByHour": s.GlowByHour, "AdsBlocked": s.AdsBlocked, "SaveMemory": Memory.saving,
             "DarkOff": s.DarkOff, "AdsAllowed": s.AdsAllowed, "Glow": s.Glow, "Hidden": s.AppsHidden.count, "Tone": Themes.tone.id, "Tones": Themes.toneNames.map { ["Id": $0.id, "Name": $0.name, "Css": Themes.preview($0)] },
             "Theme": Themes.current.id, "Color": Themes.current.a, "Themes": Themes.all.map { ["Id": $0.id, "Name": $0.name, "A": $0.a, "B": $0.b] }, "Wall": Wallpaper.data, "Walls": Wallpaper.all.map { ["Id": $0.0, "Name": $0.1] },
             "Version": Updater.current, "Update": updateText, "State": updateState, "Lists": f.string(from: Shield.date)])
@@ -529,6 +537,7 @@ import WebKit
             Store.s.SelfDark.removeAll { $0 == h }; if m["si"] as? Bool == true { Store.s.SelfDark.append(h); if Store.s.SelfDark.count > 500 { Store.s.SelfDark.removeFirst(100) } }
             return
         }
+        if m["t"] as? String == "clave" { onKey(t, x.frameInfo, m); return }
         guard own else { return }
         switch m["t"] as? String {
         case "datos":
@@ -574,6 +583,7 @@ import WebKit
             case "sitio": if m["l"] as? String == "AdsAllowed" { Store.s.AdsAllowed.removeAll { $0 == v }; Store.saveSettings(); refreshBar(); tellSettings() } else { Store.s.DarkOff.removeAll { $0 == v }; applyDark() }
             case "abrir": if let u = ["historial": Pages.history, "inicio": Pages.start, "codigo": "https://github.com/Exvilh/zarpa"][v] { open(u) }
             case "actualizar": updateApp()
+            case _ where op.hasSuffix("clave") || op.hasSuffix("claves"): keyOrder(op, m); return
             case "entrar", "salir", "borrarcuenta", "sincronizar": account(op, m)
             case "reiniciar": save(wait: true); Updater.restart()
             default: break
@@ -591,6 +601,7 @@ import WebKit
             case "GlowByHour": Store.s.GlowByHour = on; applyDark()
             case "AdsBlocked": Store.s.AdsBlocked = on; refreshBar()
             case "UpdateNotice": Store.s.UpdateNotice = on
+            case "KeepKeys": Store.s.KeepKeys = on
             case "ClearOnExit": Store.s.ClearOnExit = on
             case "SaveMemory": Store.s.SaveMemory = on
             case "HidePrint": Store.s.HidePrint = on

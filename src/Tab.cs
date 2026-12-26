@@ -38,6 +38,8 @@ public class Tab : INotifyPropertyChanged
     public string Host = "";       // última web vista: para contar solo las llegadas
     public int Downloads;         // en curso: con alguna, no se duerme
     public bool Typed;            // tiene algo escrito sin enviar: no se descarga
+    public (string Site, string User, DateTime When)? Who; // el nombre escrito en una página que aún no pide la contraseña
+    public Login? Entering;       // lo que se acaba de enviar, hasta saber si ha valido
     public DateTime LastSeen = DateTime.UtcNow;
     public WebView2? View; // null hasta que se abre por primera vez
 }

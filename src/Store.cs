@@ -15,6 +15,8 @@ public class Settings
     public string DnsProvider { get; set; } = "cloudflare"; // o quad9, más lento
     public bool HidePrint { get; set; } = true;       // huella digital
     public bool ClearOnExit { get; set; }
+    public bool KeepKeys { get; set; } = true;        // ofrecer guardar y rellenar contraseñas
+    public bool? OldKeys { get; set; }                // hasta la 2.2 las guardaba el motor, sin sitio donde verlas
     public bool? SaveMemory { get; set; }             // null: lo decide la memoria del equipo
     public string Theme { get; set; } = "zarpa";      // nombre de un tema, o un color propio como #37B6F6
     public bool ThemeDaily { get; set; }
@@ -64,7 +66,9 @@ public static class Store
 
     public static void Load()
     {
+        var before = File.Exists(Path.Combine(Dir, "ajustes.json"));
         S = Read<Settings>("ajustes.json") ?? new();
+        S.OldKeys ??= before;
         Favorites = Read<List<Page>>("favoritos.json") ?? [];
         History = Read<List<Page>>("historial.json") ?? [];
         Uses = Read<Dictionary<string, Use>>("usos.json") ?? [];

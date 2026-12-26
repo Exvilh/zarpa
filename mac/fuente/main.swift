@@ -45,6 +45,7 @@ import WebKit
     @objc func history() { browser?.open(Pages.history) }
     @objc func settings() { browser?.open(Pages.settings) }
     @objc func downloads() { NSWorkspace.shared.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]) }
+    @objc func fillKey() { browser?.fillFirstKey() }
     @objc func find() { browser?.find() }
     @objc func printPage() { browser?.printPage() }
     @objc func lists() { browser?.updateLists() }
@@ -67,7 +68,7 @@ import WebKit
         let c = NSEvent.ModifierFlags.command, s: (Selector) -> Selector? = { $0 }
         menu("Zarpa", [("Acerca de Zarpa", s(#selector(NSApplication.orderFrontStandardAboutPanel(_:))), "", c), ("", nil, "", c), ("Ajustes…", s(#selector(settings)), ",", c), ("", nil, "", c), ("Ocultar Zarpa", s(#selector(NSApplication.hide(_:))), "h", c), ("Ocultar otros", s(#selector(NSApplication.hideOtherApplications(_:))), "h", [.command, .option]), ("", nil, "", c), ("Salir de Zarpa", s(#selector(NSApplication.terminate(_:))), "q", c)])
         menu("Archivo", [("Nueva pestaña", s(#selector(newTab)), "t", c), ("Reabrir pestaña cerrada", s(#selector(reopen)), "t", [.command, .shift]), ("Abrir dirección", s(#selector(address)), "l", c), ("", nil, "", c), ("Cerrar pestaña", s(#selector(closeTab)), "w", c), ("Imprimir…", s(#selector(printPage)), "p", c)])
-        menu("Edición", [("Deshacer", Selector(("undo:")), "z", c), ("Rehacer", Selector(("redo:")), "z", [.command, .shift]), ("", nil, "", c), ("Cortar", s(#selector(NSText.cut(_:))), "x", c), ("Copiar", s(#selector(NSText.copy(_:))), "c", c), ("Pegar", s(#selector(NSText.paste(_:))), "v", c), ("Seleccionar todo", s(#selector(NSText.selectAll(_:))), "a", c), ("", nil, "", c), ("Buscar en la página", s(#selector(find)), "f", c)])
+        menu("Edición", [("Deshacer", Selector(("undo:")), "z", c), ("Rehacer", Selector(("redo:")), "z", [.command, .shift]), ("", nil, "", c), ("Cortar", s(#selector(NSText.cut(_:))), "x", c), ("Copiar", s(#selector(NSText.copy(_:))), "c", c), ("Pegar", s(#selector(NSText.paste(_:))), "v", c), ("Seleccionar todo", s(#selector(NSText.selectAll(_:))), "a", c), ("", nil, "", c), ("Rellenar contraseña", s(#selector(fillKey)), "l", [.command, .shift]), ("", nil, "", c), ("Buscar en la página", s(#selector(find)), "f", c)])
         menu("Visualización", [("Recargar", s(#selector(reloadPage)), "r", c), ("", nil, "", c), ("Ampliar", s(#selector(zoomIn)), "+", c), ("Reducir", s(#selector(zoomOut)), "-", c), ("Tamaño real", s(#selector(zoomNone)), "0", c), ("", nil, "", c), ("Pantalla completa", s(#selector(NSWindow.toggleFullScreen(_:))), "f", [.command, .control])])
         menu("Historial", [("Atrás", s(#selector(goBack)), "[", c), ("Adelante", s(#selector(goForward)), "]", c), ("Mostrar historial", s(#selector(history)), "y", c), ("", nil, "", c), ("Guardar en favoritos", s(#selector(favorite)), "d", c), ("Descargas", s(#selector(downloads)), "j", [.command, .shift])])
         menu("Ventana", [("Minimizar", s(#selector(NSWindow.performMiniaturize(_:))), "m", c), ("Pestaña siguiente", s(#selector(nextTab)), "\t", .control), ("Pestaña anterior", s(#selector(previousTab)), "\t", [.control, .shift])])
