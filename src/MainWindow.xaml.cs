@@ -516,7 +516,7 @@ public partial class MainWindow : Window
             var d = e.GetDeferral();
             e.Handled = true;
             var n = NewTab(e.Uri);
-            (n.Title, n.Fresh, n.Opener) = ("Cargando…", true, c.Source);
+            (n.Title, n.Fresh, n.Opener, n.From) = ("Cargando…", true, c.Source, new(t));
             _tabs.Insert(_tabs.IndexOf(t) + 1, n);
             t.Downloads++; // mientras tanto, la que la abre no se duerme ni se descarga
             try { await CreateViewAsync(n, false); } finally { t.Downloads--; }
@@ -546,7 +546,7 @@ public partial class MainWindow : Window
         _tabs.RemoveAt(i);
         if (t.View != null) { Views.Children.Remove(t.View); t.View.Dispose(); }
         if (_tabs.Count == 0) { _cur = null; await OpenAsync(StartUrl); }
-        else if (t == _cur) await SelectAsync(_tabs[Math.Min(i, _tabs.Count - 1)]);
+        else if (t == _cur) await SelectAsync(t.From?.TryGetTarget(out var from) == true && _tabs.Contains(from) ? from : _tabs[Math.Min(i, _tabs.Count - 1)]);
     }
 
     static Tab Of(object s) => (Tab)((FrameworkElement)s).DataContext;

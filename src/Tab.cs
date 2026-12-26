@@ -34,6 +34,7 @@ public class Tab : INotifyPropertyChanged
     public bool Stale;            // cambió la luz mientras dormía
     public bool Ready;            // vista creada de antemano, a la espera de su primera página
     public bool Fresh;            // ventana abierta por una web que aún no ha cargado nada
+    public WeakReference<Tab>? From; // la que la abrió: al cerrarse se vuelve a ella
     public string Opener = "";
     public string Host = "";       // última web vista: para contar solo las llegadas
     public int Downloads;         // en curso: con alguna, no se duerme

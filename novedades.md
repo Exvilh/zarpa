@@ -6,7 +6,7 @@
 - **Ajustes → Contraseñas:** búscalas, míralas, cópialas o bórralas. Se importan de Chrome, Edge, Firefox y Safari.
 - **Cifradas y en tu equipo.** No se envían a ningún sitio, tampoco a la cuenta de Zarpa. Las webs solo reciben la que eliges.
 - **En Mac**, la primera vez tras actualizar, macOS preguntará por el Llavero: pulsa *Permitir siempre*.
-- Arreglado: el modo oscuro no se aplicaba del todo en las ventanas pequeñas que abren algunas webs.
+- Arreglado: el modo oscuro no se aplicaba del todo en las ventanas pequeñas que abren algunas webs, y al cerrarlas se vuelve a la web de la que salieron.
 
 ### Instalar
 

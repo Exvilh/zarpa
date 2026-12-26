@@ -5,6 +5,7 @@ import WebKit
     var title = "Nueva pestaña", url = "", icon: NSImage?, web: WKWebView?, state: Any?
     var selected = false, loading = false, fresh = false, opener: URL?, equipped = "", host = "", seen = Date(), downloads = 0
     var watch: [NSKeyValueObservation] = []
+    weak var from: Tab? // la que la abrió: al cerrarse se vuelve a ella
     var who: (site: String, user: String, when: Date)? // el nombre escrito en una página que aún no pide la contraseña
     var entering: Login? // lo que se acaba de enviar, hasta saber si ha valido
     init(_ u: String) { url = u }
@@ -206,7 +207,7 @@ import WebKit
         guard let i = tabs.firstIndex(where: { $0 === t }) else { return }
         if !t.url.hasPrefix(Pages.root), !t.url.isEmpty, !t.fresh { closed.append(t.url) }
         tabs.remove(at: i); drop(t)
-        if tabs.isEmpty { cur = nil; open(Pages.start) } else if t === cur { cur = nil; select(tabs[min(i, tabs.count - 1)]) } else { strip.sync() }
+        if tabs.isEmpty { cur = nil; open(Pages.start) } else if t === cur { cur = nil; select(tabs.first { $0 === t.from } ?? tabs[min(i, tabs.count - 1)]) } else { strip.sync() }
     }
 
     private func tab(_ w: WKWebView) -> Tab? { tabs.first { $0.web === w } }
@@ -304,7 +305,7 @@ import WebKit
         let from = tab(w), u = a.request.url
         if let u, Shield.isAdPopup(u, opener: w.url) { return nil }
         let t = Tab(u?.absoluteString ?? "about:blank")
-        t.title = "Cargando…"; t.fresh = true; t.opener = w.url
+        t.title = "Cargando…"; t.fresh = true; t.opener = w.url; t.from = from
         tabs.insert(t, at: (tabs.firstIndex { $0 === from } ?? tabs.count - 1) + 1)
         create(t, with: c) // la misma configuración conserva window.opener: lo necesitan los inicios de sesión emergentes
         if let u { equip(t, u) }
