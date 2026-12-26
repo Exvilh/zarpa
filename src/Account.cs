@@ -23,6 +23,7 @@ public static class Account
     public static string? User => _s?.User;
     public static bool Ready => Server != "";
     public static DateTime LastSync { get; private set; }
+    public static DateTime LastTry { get; private set; }
     public static string Problem { get; private set; } = "";
     /// Ha llegado algo de otro equipo y ya está puesto en Store.
     public static event Action? Arrived;
@@ -34,7 +35,7 @@ public static class Account
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     static readonly HttpClient Http = new(new SocketsHttpHandler { PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30) }) { Timeout = TimeSpan.FromSeconds(25) };
     static string File_ => Path.Combine(Store.Dir, "cuenta.bin");
-    static CancellationTokenSource? _soon;
+    static bool _waiting;
 
     public static void Load(string? server)
     {
@@ -188,6 +189,9 @@ public static class Account
 
     // ── Mezclar ──
 
+    // Lo demás no se quita nunca: puede ser de una versión más nueva de Zarpa, y se conserva como está.
+    static readonly string[] Kinds = ["fav:", "web:", "oculta:", "claro:", "anuncios:"];
+
     /// Apunta en el documento lo que ha cambiado aquí desde la última vez.
     public static Dictionary<string, Thing> Note(Dictionary<string, Thing> doc, Dictionary<string, string> now, bool first, long time)
     {
@@ -198,7 +202,7 @@ public static class Account
             if (old is null) o[k] = new(first ? 1 : time, v); // al entrar por primera vez manda lo que ya hubiera en la cuenta
             else if (old.D != v) o[k] = new(Math.Max(time, old.T + 1), v);
         }
-        foreach (var (k, old) in doc) if (old.D != null && !now.ContainsKey(k) && k != "aj:Wallpaper") o[k] = new(Math.Max(time, old.T + 1), null);
+        foreach (var (k, old) in doc) if (old.D != null && !now.ContainsKey(k) && Kinds.Any(k.StartsWith)) o[k] = new(Math.Max(time, old.T + 1), null);
         return o;
     }
 
@@ -208,26 +212,27 @@ public static class Account
         var o = new Dictionary<string, Thing>(a);
         foreach (var (k, y) in b)
             if (!o.TryGetValue(k, out var x) || y.T > x.T || y.T == x.T && string.CompareOrdinal(y.D ?? "", x.D ?? "") > 0) o[k] = y;
-            // Lo que se quitó hace tiempo en otro equipo no borra lo que este trae al entrar.
         return o;
     }
 
     static bool Same(Dictionary<string, Thing> a, Dictionary<string, Thing> b) => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var y) && y == x.Value);
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    /// Tras un cambio: espera a que se acabe de tocar y sincroniza, solo si de verdad hay algo nuevo.
+    /// Tras un cambio: a los pocos segundos, sincroniza si de verdad hay algo nuevo.
     public static async void Soon()
     {
-        if (_s is null) return;
-        _soon?.Cancel(); var c = _soon = new();
-        try { await Task.Delay(4000, c.Token); } catch (OperationCanceledException) { return; }
+        if (_s is null || _waiting) return;
+        _waiting = true;
+        try { await Task.Delay(4000); } finally { _waiting = false; }
         if (_s is { } s && (s.Dirty || !Same(s.Doc, Note(s.Doc, Current(), false, Now)))) await SyncAsync();
     }
 
     /// Se llama siempre desde la ventana: entre leer Store y escribirlo no se cuela nadie.
     public static async Task SyncAsync()
     {
-        if (_s is null || !await _one.WaitAsync(0)) return;
+        if (_s is null) return;
+        await _one.WaitAsync();
+        LastTry = DateTime.Now;
         try
         {
             for (var n = 0; n < 5 && _s is { } s; n++)
@@ -238,7 +243,8 @@ public static class Account
                 if (code is not (200 or 304)) { Problem = "El servidor no responde bien. Se volverá a intentar."; return; }
                 var there = code == 200 ? a!.Caja is null ? [] : JsonSerializer.Deserialize<Box>(Open(s.Key, id, a.Caja), Web)!.Cosas : null;
                 var first = s.Version < 0; var now = Current(); var time = Now;
-                var mine = Note(s.Doc, now, first, time);
+                var mine = Note(s.Doc, now, first && there is { Count: > 0 }, time);
+                // Lo que se quitó hace tiempo en otro equipo no borra lo que este trae al entrar.
                 if (first && there != null) foreach (var (k, v) in there) if (v.D is null && now.TryGetValue(k, out var d)) mine[k] = new(Math.Max(time, v.T + 1), d);
                 var all = there is null ? mine : Merge(mine, there);
                 foreach (var k in all.Where(x => x.Value.D is null && x.Value.T < time - 180L * 86400_000).Select(x => x.Key).ToList()) all.Remove(k);

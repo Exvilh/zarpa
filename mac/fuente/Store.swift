@@ -95,8 +95,8 @@ struct Use: Codable { var Score: Double; var Last: Date; var now: Double { Score
         if wait { queue.sync { try? d.write(to: f, options: .atomic) } } else { queue.async { try? d.write(to: f, options: .atomic) } }
     }
 
-    static func saveSettings(wait: Bool = false) { write("ajustes.json", s, wait: wait) }
-    static func saveFavorites() { write("favoritos.json", favorites) }
+    static func saveSettings(wait: Bool = false) { write("ajustes.json", s, wait: wait); Account.soon() }
+    static func saveFavorites() { write("favoritos.json", favorites); Account.soon() }
     static func saveHistory(wait: Bool = false) { if historyDirty { historyDirty = false; write("historial.json", history, wait: wait); write("usos.json", uses, wait: wait) } }
 
     static func visit(_ url: String, _ title: String, arriving: Bool) {

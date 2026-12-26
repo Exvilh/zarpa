@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-/// Uso: Zarpa [url] [--datos=carpeta] [--memoria=GB] [--prueba=carpeta de resultados]
+/// Uso: Zarpa [url] [--datos=carpeta] [--memoria=GB] [--cuentas=servidor] [--prueba=carpeta de resultados]
 @MainActor enum Options {
     static func value(_ n: String) -> String? { CommandLine.arguments.first { $0.hasPrefix("--\(n)=") }.map { String($0.dropFirst(n.count + 3)) } }
     static let test = value("prueba").map { URL(fileURLWithPath: $0) }
@@ -17,7 +17,7 @@ import WebKit
     func applicationDidFinishLaunching(_ n: Notification) {
         if let d = Options.value("datos") { Store.dir = URL(fileURLWithPath: d) }
         if let g = Options.value("memoria") { Memory.pretend = Double(g) }
-        Store.load(); Themes.apply(); menus()
+        Store.load(); Account.load(Options.value("cuentas")); Themes.apply(); menus()
         let first = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") && $0.contains(".") }
         browser = Browser(first: wanted.first ?? first.map(Browser.resolve))
         for u in wanted.dropFirst() { browser?.open(u) }

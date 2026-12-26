@@ -112,8 +112,8 @@ public static class Store
         }
     }
 
-    public static void SaveSettings() => Write("ajustes.json", S);
-    public static void SaveFavorites() => Write("favoritos.json", Favorites);
+    public static void SaveSettings() { Write("ajustes.json", S); Account.Soon(); }
+    public static void SaveFavorites() { Write("favoritos.json", Favorites); Account.Soon(); }
 
     public static void SaveHistory()
     {

@@ -120,6 +120,31 @@ public partial class MainWindow : Window
         _ = KeepListsFreshAsync();
         await Task.Delay(1500);
         await PrepareSpareAsync();
+        _ = KeepAccountFreshAsync();
+    }
+
+    /// Lo que cambias aquí se manda a los pocos segundos; lo de los otros equipos se pregunta cada cuarto de hora y al volver a la ventana.
+    async Task KeepAccountFreshAsync()
+    {
+        if (!Account.Ready) return;
+        Account.Changed += ShowSettings;
+        Account.Arrived += async () => { ApplyTheme(); TellStart(); RefreshFavorites(); RefreshBar(); RefreshShields(); await ApplyDarkAsync(); };
+        Activated += async (_, _) => { if (DateTime.Now - Account.LastTry > TimeSpan.FromMinutes(3)) await Account.SyncAsync(); };
+        while (!_closing) { await Account.SyncAsync(); await Task.Delay(TimeSpan.FromMinutes(15)); }
+    }
+
+    string _accountText = ""; bool _accountBusy;
+    async Task OnAccountOrderAsync(string op, JsonElement m)
+    {
+        if (_accountBusy) return;
+        (_accountBusy, _accountText) = (true, ""); ShowSettings();
+        try
+        {
+            if (op == "entrar") _accountText = await Account.EnterAsync(m.GetProperty("v").GetString() ?? "", m.GetProperty("clave").GetString() ?? "", m.GetProperty("nueva").GetBoolean()) ?? "";
+            else if (op == "sincronizar") await Account.SyncAsync();
+            else await Account.LeaveAsync(op == "borrarcuenta");
+        }
+        finally { _accountBusy = false; ShowSettings(); }
     }
 
     Tab? _spare; // vista ya creada: al abrir una pestaña no hay que esperar a que el motor la prepare
@@ -1032,6 +1057,7 @@ public partial class MainWindow : Window
                     return;
                 case "tono": Store.S.Tone = m.GetProperty("v").GetString() ?? ""; ApplyTheme(); await ApplyDarkAsync(); return;
                 case "luz": Store.S.Glow = Math.Clamp(m.GetProperty("v").GetInt32(), 0, 100); await RefreshGlowAsync(); return;
+                case "entrar" or "salir" or "borrarcuenta" or "sincronizar": await OnAccountOrderAsync(op.GetString()!, m); return;
                 case "memoria": TellMemory(); return;
                 case "listas": Update_Click(this, new RoutedEventArgs()); return;
                 case "limpiar": _ = Dispatcher.BeginInvoke(() => Clear_Click(this, new RoutedEventArgs())); return;
@@ -1105,6 +1131,7 @@ public partial class MainWindow : Window
             Tone = Themes.Tone.Id, Tones = Themes.Tones.Select(t => new { t.Id, t.Name, Css = Themes.Preview(t) }), SaveMemory = Memory.Saving, Dns = s.DnsProvider,
             Theme = Themes.Current.Id, Color = Themes.Current.A, Themes = Themes.All.Select(t => new { t.Id, t.Name, t.A, t.B }),
             Wall = Wallpaper.Data, Walls = Wallpaper.All.Select(x => new { x.Id, x.Name }),
+            Cuenta = !Account.Ready ? null : new { user = Account.User, texto = _accountText != "" ? _accountText : Account.Problem, mal = _accountText != "", ocupado = _accountBusy, hace = Account.LastSync == default ? -1 : (int)(DateTime.Now - Account.LastSync).TotalMinutes },
             Version = Updater.Current.ToString(), Update = _updateText, State = _updateState,
             Lists = Shield.ListsDate.ToLocalTime().ToString("d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es")),
         });

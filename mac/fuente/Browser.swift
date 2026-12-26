@@ -40,6 +40,9 @@ import WebKit
         Task { await Shield.load { [weak self] in self?.say("Preparando el bloqueador. Solo pasa la primera vez y tras renovar las listas…") }; if infoText.stringValue.hasPrefix("Preparando") { hideInfo() } }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in self?.minute() } }
         timer?.tolerance = 10
+        Account.changed = { [weak self] in self?.tellSettings() }
+        Account.arrived = { [weak self] in guard let s = self else { return }; s.applyTheme(); s.tellStart(); s.applyDark(); s.layout() }
+        Task { await Account.sync() }
     }
 
     // ───────── Ventana ─────────
@@ -104,6 +107,7 @@ import WebKit
     }
 
     func windowWillClose(_ n: Notification) { NSApp.terminate(nil) }
+    func windowDidBecomeKey(_ n: Notification) { if Account.ready, Account.lastTry.timeIntervalSinceNow < -180 { Task { await Account.sync() } } }
     func windowDidEnterFullScreen(_ n: Notification) { layout() }
     func windowDidExitFullScreen(_ n: Notification) { layout() }
     func save(wait: Bool = false) {
@@ -119,6 +123,7 @@ import WebKit
         let g = glowNow(); if g != glow { applyDark() }
         let d = Calendar.current.startOfDay(for: Date()); if d != day { day = d; if Store.s.ThemeDaily { applyTheme() } }
         unload()
+        if Account.ready, Account.lastTry.timeIntervalSinceNow < -900 { Task { await Account.sync() } }
         guard Date() > nextLists, !Options.testing else { return }
         nextLists = Date().addingTimeInterval(3600)
         Task {
@@ -495,7 +500,8 @@ import WebKit
     func tellStart() { tell(Pages.start, Pages.startData) }
     private func tellSettings() {
         let s = Store.s, f = DateFormatter(); f.locale = Locale(identifier: "es"); f.dateFormat = "d 'de' MMMM 'de' yyyy"
-        tell(Pages.settings, ["Mac": true, "SafeBrowsing": s.SafeBrowsing, "HidePrint": s.HidePrint, "ClearOnExit": s.ClearOnExit, "ThemeDaily": s.ThemeDaily, "UpdateNotice": s.UpdateNotice, "Motion": s.Motion, "ShowClock": s.ShowClock, "ShowApps": s.ShowApps, "ShowUsed": s.ShowUsed, "DarkOn": s.DarkOn, "GlowByHour": s.GlowByHour, "AdsBlocked": s.AdsBlocked, "SaveMemory": Memory.saving,
+        let c: Any = !Account.ready ? NSNull() : ["user": Account.user as Any? ?? NSNull(), "texto": accountText.isEmpty ? Account.problem : accountText, "mal": !accountText.isEmpty, "ocupado": accountBusy, "hace": Account.lastSync.map { Int(-$0.timeIntervalSinceNow / 60) } ?? -1] as [String: Any]
+        tell(Pages.settings, ["Cuenta": c, "Mac": true, "SafeBrowsing": s.SafeBrowsing, "HidePrint": s.HidePrint, "ClearOnExit": s.ClearOnExit, "ThemeDaily": s.ThemeDaily, "UpdateNotice": s.UpdateNotice, "Motion": s.Motion, "ShowClock": s.ShowClock, "ShowApps": s.ShowApps, "ShowUsed": s.ShowUsed, "DarkOn": s.DarkOn, "GlowByHour": s.GlowByHour, "AdsBlocked": s.AdsBlocked, "SaveMemory": Memory.saving,
             "DarkOff": s.DarkOff, "AdsAllowed": s.AdsAllowed, "Glow": s.Glow, "Hidden": s.AppsHidden.count, "Tone": Themes.tone.id, "Tones": Themes.toneNames.map { ["Id": $0.id, "Name": $0.name, "Css": Themes.preview($0)] },
             "Theme": Themes.current.id, "Color": Themes.current.a, "Themes": Themes.all.map { ["Id": $0.id, "Name": $0.name, "A": $0.a, "B": $0.b] }, "Wall": Wallpaper.data, "Walls": Wallpaper.all.map { ["Id": $0.0, "Name": $0.1] },
             "Version": Updater.current, "Update": updateText, "State": updateState, "Lists": f.string(from: Shield.date)])
@@ -525,6 +531,16 @@ import WebKit
         default: break
         }
     }
+    private var accountText = "", accountBusy = false
+    private func account(_ op: String, _ m: [String: Any]) {
+        if accountBusy { return }
+        (accountBusy, accountText) = (true, ""); tellSettings()
+        Task {
+            if op == "entrar" { accountText = await Account.enter(m["v"] as? String ?? "", m["clave"] as? String ?? "", create: m["nueva"] as? Bool ?? false) }
+            else if op == "sincronizar" { await Account.sync() } else { await Account.leave(delete: op == "borrarcuenta") }
+            accountBusy = false; tellSettings()
+        }
+    }
     private func order(_ m: [String: Any]) {
         let v = m["v"] as? String ?? "", n = m["v"] as? Int ?? 0
         if let op = m["op"] as? String {
@@ -544,6 +560,7 @@ import WebKit
             case "sitio": if m["l"] as? String == "AdsAllowed" { Store.s.AdsAllowed.removeAll { $0 == v }; Store.saveSettings(); refreshBar(); tellSettings() } else { Store.s.DarkOff.removeAll { $0 == v }; applyDark() }
             case "abrir": if let u = ["historial": Pages.history, "inicio": Pages.start, "codigo": "https://github.com/Exvilh/zarpa"][v] { open(u) }
             case "actualizar": updateApp()
+            case "entrar", "salir", "borrarcuenta", "sincronizar": account(op, m)
             case "reiniciar": save(wait: true); Updater.restart()
             default: break
             }

@@ -76,7 +76,7 @@ import WebKit
         b.go("https://www.w3schools.com/html/mov_bbb.mp4"); let v = b.cur!; await loaded(v); await wait(3); _ = await js(v, "document.querySelector('video')?.play();0"); await wait(2)
         check("reproduce vídeo", (await js(v, "document.querySelector('video')?.currentTime") as? Double ?? 0) > 0.5)
         print("   DRM:", await asyncJs(web, "return await navigator.requestMediaKeySystemAccess('com.apple.fps',[{initDataTypes:['skd','sinf'],videoCapabilities:[{contentType:'video/mp4; codecs=\"avc1.42E01E\"'}]}]).then(a=>a.keySystem,e=>String(e))") ?? "?")
-        let p0 = b.tabs.count; _ = await js(web, "window.open('https://example.org/');0"); await wait(1); check("no se abren ventanas solas", b.tabs.count == p0)
+        let p0 = b.tabs.count; _ = await js(web, "setTimeout(()=>window.open('https://example.org/'),2500);0"); await wait(3.5); check("no se abren ventanas solas", b.tabs.count == p0)
         Memory.pretend = 4; for t in b.tabs where t !== b.cur { t.seen = .distantPast }
         let live = b.tabs.filter { $0.web != nil }.count; b.unload(); await wait(2.5); let left = b.tabs.filter { $0.web != nil }.count
         check("con poca memoria descarga las olvidadas", left < live && left <= 4, "\(live) → \(left)")
@@ -88,6 +88,21 @@ import WebKit
         let old = Shield.date
         do { try await Shield.update(); check("renueva las listas", Shield.date > old && Shield.lists.count == 4) } catch { check("renueva las listas", false, "\(error)") }
         do { let r = try await Updater.check(); print("   versión publicada más nueva:", r?.version ?? "ninguna") } catch { check("pregunta por versiones", false, "\(error)") }
+        // La cuenta: el mismo ejemplo que saca pruebas/cuenta.mjs, y luego dos «equipos» contra el servidor
+        let k = Account.keys("ana", "una frase larga ñ 7"); check("misma clave que en Windows", k.enter == "bAnZ7prVhgagEIoaziLG14wXg0vF7R12Jzy2p17vqos", k.enter)
+        let box = "BwcHBwcHBwcHBwcH+Agowk0bJoITGie5aUYxIli25yCXYfXEv3FpE9o5FdO+4fmyMszfzhQrXArWxQOg15qPPvQNddreyxGbLY13GO//zC+sw081lUMWAxerta4hm+eEfoLFBW2ECYj0C04tMw4EWAg="
+        check("abre lo cifrado en otro equipo", (try? Account.open(k.read, Account.id("ana"), box)).map { String(decoding: $0, as: UTF8.self).contains("añil") } == true)
+        if Account.ready {
+            let u = "mac\(Int(Date().timeIntervalSince1970))", p = "una frase larga ñ 7"
+            Store.favorites = [Page(Url: "https://a1.es/", Title: "A1", When: Date())]; Store.s.Theme = "oceano"
+            check("crear cuenta", await Account.enter(u, p, create: true).isEmpty && Account.problem.isEmpty && Account.lastSync != nil, Account.problem)
+            Account.forget(); Store.favorites = [Page(Url: "https://b.es/", Title: "Solo B", When: Date())]; Store.s.Theme = "zarpa"; Store.s.Apps = []
+            check("contraseña mala", await !Account.enter(u, "otra cosa distinta", create: false).isEmpty)
+            check("entrar en otro equipo", await Account.enter(u, p, create: false).isEmpty)
+            check("junta los favoritos y toma el color", Set(Store.favorites.map(\.Title)) == ["A1", "Solo B"] && Store.s.Theme == "oceano" && Themes.current.id == "oceano", "\(Store.favorites.map(\.Title)) \(Store.s.Theme)")
+            b.select(set); await loaded(set); _ = await js(set, "document.querySelector('nav a').click();0"); await photo("10-cuenta")
+            await Account.leave(delete: true); check("borrar la cuenta", Account.user == nil && Account.problem.isEmpty)
+        }
         b.save(wait: true); check("guarda la sesión", FileManager.default.fileExists(atPath: Store.dir.appendingPathComponent("ajustes.json").path))
         print(bad == 0 ? "TODO BIEN" : "\(bad) MAL"); exit(bad == 0 ? 0 : 1)
     }
