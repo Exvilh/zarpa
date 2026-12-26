@@ -8,7 +8,10 @@ permissions:
 concurrency: { group: mac, cancel-in-progress: true }
 jobs:
   compila:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-15-intel, macos-26-intel, macos-26, macos-15] }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +23,6 @@ jobs:
         run: mkdir -p pru datos; perl -e 'alarm 330; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" 2>&1 | tee pru/resultado.txt | grep -v "^20"; exit ${PIPESTATUS[0]}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: prueba, path: pru }
+        with: { name: "prueba-${{ matrix.mac }}", path: pru }
       - uses: actions/upload-artifact@v4
-        with: { name: Zarpa-mac, path: mac/sal/Zarpa-mac.zip }
+        with: { name: "Zarpa-${{ matrix.mac }}", path: mac/sal/Zarpa-mac.zip }
