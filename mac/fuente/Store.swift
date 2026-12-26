@@ -12,7 +12,17 @@ struct Settings: Codable {
     var SaveMemory: Bool?               // nil: lo decide la memoria del equipo
     var Theme = "zarpa"
     var ThemeDaily = false
-    var Wallpaper = "negro"
+    var Tone = "oscuro"
+    var Motion = true
+    var Wallpaper = "hogar"
+    var WallColor = "#3B2A4A"
+    var ShowClock = true
+    var ShowApps = true
+    var ShowUsed = true
+    var Apps: [Page]?
+    var AppsHidden: [String] = []
+    var Widgets = "[]"
+    var SelfDark: [String] = []         // webs que ya vienen oscuras: se recuerdan para que no parpadeen
     var WallpaperDim = 35
     var UpdateNotice = true
     var UpdateChecked = Date.distantPast
@@ -36,15 +46,22 @@ struct Settings: Codable {
         get(.Theme, &Theme); get(.ThemeDaily, &ThemeDaily); get(.Wallpaper, &Wallpaper); get(.WallpaperDim, &WallpaperDim)
         get(.UpdateNotice, &UpdateNotice); get(.UpdateChecked, &UpdateChecked); get(.ListsChecked, &ListsChecked); get(.PrintKey, &PrintKey)
         get(.DarkOff, &DarkOff); get(.AdsAllowed, &AdsAllowed); get(.Glow, &Glow); get(.GlowByHour, &GlowByHour)
+        get(.Tone, &Tone); get(.Motion, &Motion); get(.WallColor, &WallColor); get(.ShowClock, &ShowClock); get(.ShowApps, &ShowApps); get(.ShowUsed, &ShowUsed)
+        Apps = try? c.decodeIfPresent([Page].self, forKey: .Apps)
+        get(.AppsHidden, &AppsHidden); get(.Widgets, &Widgets); get(.SelfDark, &SelfDark)
         get(.Session, &Session); get(.SessionIndex, &SessionIndex); get(.Frame, &Frame)
     }
 }
+
+/// Cuánto se usa una web. La cuenta se reduce a la mitad cada dos semanas.
+struct Use: Codable { var Score: Double; var Last: Date; var now: Double { Score * pow(2, Last.timeIntervalSinceNow / 1_209_600) } }
 
 @MainActor enum Store {
     static var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Zarpa")
     static var s = Settings()
     static var favorites: [Page] = []
     static var history: [Page] = []
+    static var uses: [String: Use] = [:]
     private static var historyDirty = false
     private static var saved: [String: Data] = [:]
     private static let queue = DispatchQueue(label: "zarpa.guardar")
@@ -54,6 +71,8 @@ struct Settings: Codable {
         s = read("ajustes.json") ?? Settings()
         favorites = read("favoritos.json") ?? []
         history = read("historial.json") ?? []
+        uses = read("usos.json") ?? [:]
+        if s.Apps == nil { s.Apps = Array(favorites.prefix(8)) }
         if s.PrintKey == 0 { s.PrintKey = Int.random(in: 1...Int(Int32.max)) }
     }
 
@@ -78,15 +97,19 @@ struct Settings: Codable {
 
     static func saveSettings(wait: Bool = false) { write("ajustes.json", s, wait: wait) }
     static func saveFavorites() { write("favoritos.json", favorites) }
-    static func saveHistory(wait: Bool = false) { if historyDirty { historyDirty = false; write("historial.json", history, wait: wait) } }
+    static func saveHistory(wait: Bool = false) { if historyDirty { historyDirty = false; write("historial.json", history, wait: wait); write("usos.json", uses, wait: wait) } }
 
-    static func visit(_ url: String, _ title: String) {
+    static func visit(_ url: String, _ title: String, arriving: Bool) {
+        if arriving, let h = URL(string: url)?.host {
+            uses[h] = Use(Score: (uses[h]?.now ?? 0) + 1, Last: Date())
+            if uses.count > 300 { for (k, _) in uses.sorted(by: { $0.value.now > $1.value.now }).dropFirst(200) { uses[k] = nil } }
+        }
         history.removeAll { $0.Url == url }
         history.insert(Page(Url: url, Title: title, When: Date()), at: 0)
         if history.count > 5000 { history.removeLast(history.count - 5000) }
         historyDirty = true
     }
-    static func clearHistory() { history = []; historyDirty = true; saveHistory(wait: true) }
+    static func clearHistory() { history = []; uses = [:]; historyDirty = true; saveHistory(wait: true) }
 }
 
 /// Hasta 8 GB: el sistema y dos o tres webs ya los llenan.

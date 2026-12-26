@@ -3,6 +3,8 @@ import AppKit
 /// Un tema son dos colores: el principal y el que lo acompaña en los degradados. Los fondos y los textos salen de ellos.
 struct Theme { let id, name, a, b: String; var tint = 1.0 }
 
+struct Tone { let id, name: String; let page, lift: Double; var vivid = 1.0 }
+
 struct Rgb {
     var r = 0.0, g = 0.0, b = 0.0
     init(_ r: Double, _ g: Double, _ b: Double) { self.r = r; self.g = g; self.b = b }
@@ -20,6 +22,8 @@ struct Rgb {
         .init(id: "selva", name: "Selva", a: "#5FD068", b: "#12A594"), .init(id: "menta", name: "Menta", a: "#4FE0C0", b: "#2A9BE0"), .init(id: "oceano", name: "Océano", a: "#37B6F6", b: "#4666F0"),
         .init(id: "anil", name: "Añil", a: "#7C8CFF", b: "#B45CF5"), .init(id: "uva", name: "Uva", a: "#B987FF", b: "#F055C8"), .init(id: "chicle", name: "Chicle", a: "#FF7AC6", b: "#FF6B6B"),
         .init(id: "cereza", name: "Cereza", a: "#FF5C6C", b: "#C22BD0"), .init(id: "acero", name: "Acero", a: "#A9BCD0", b: "#5E7FA8", tint: 0.5), .init(id: "tinta", name: "Tinta", a: "#E8E8E8", b: "#8A8A8A", tint: 0),
+        .init(id: "fuego", name: "Fuego", a: "#FF5630", b: "#FFC02E", tint: 1.3), .init(id: "fucsia", name: "Fucsia", a: "#FF4FCB", b: "#7A3DFF", tint: 1.3), .init(id: "neon", name: "Neón", a: "#3DF08A", b: "#00BFFF", tint: 1.3),
+        .init(id: "electrico", name: "Eléctrico", a: "#4A8CFF", b: "#00E0FF", tint: 1.3), .init(id: "coral", name: "Coral", a: "#FF7A6B", b: "#FFB347", tint: 1.3), .init(id: "tropical", name: "Tropical", a: "#00DCCB", b: "#FF5FA2", tint: 1.3),
     ]
     private(set) static var current = all[0]
     private(set) static var css = ""
@@ -37,14 +41,31 @@ struct Rgb {
         return all.first { $0.id == s.Theme } ?? all[0]
     }
 
+    static let toneNames: [Tone] = [.init(id: "negro", name: "Negro", page: 0, lift: 0), .init(id: "oscuro", name: "Oscuro", page: 0.19, lift: 0.06), .init(id: "suave", name: "Suave", page: 0.275, lift: 0.135),
+        .init(id: "vivo", name: "Vivo", page: 0.33, lift: 0.2, vivid: 3.4), .init(id: "claro", name: "Claro", page: 0.965, lift: 0)]
+    private(set) static var tone = toneNames[1]
+    static var light: Bool { tone.id == "claro" }
+
     static func apply() {
-        let t = pick(); current = t
-        let a = Rgb(t.a)!, h = lch(a).h
-        func mix(_ l: Double, _ c: Double) -> Rgb { rgb(l, c * t.tint, h) }
-        let list: [(String, Rgb)] = [("fondo", mix(0.17, 0.032)), ("suave", mix(0.215, 0.042)), ("alto", mix(0.255, 0.05)), ("toque", mix(0.325, 0.058)), ("linea", mix(0.41, 0.06)),
-            ("texto", mix(0.93, 0.018)), ("tenue", mix(0.74, 0.036)), ("color", a), ("color2", Rgb(t.b)!), ("sobre", mix(0.18, 0.04))]
+        current = pick()
+        tone = toneNames.first { $0.id == Store.s.Tone } ?? toneNames[1]
+        let list = mix(current, tone)
         tones = Dictionary(uniqueKeysWithValues: list.map { ($0.0, $0.1.ns) })
-        css = ":root{" + list.map { "--\($0.0):\($0.1.hex);" }.joined() + "}"
+        css = ":root{" + vars(list) + "color-scheme:" + (light ? "only light" : "dark") + "}" + (Store.s.Motion ? "" : ":root{--quieto:1}*,::before,::after{animation:none!important;transition:none!important}")
+    }
+    static func preview(_ t: Tone) -> String { vars(mix(current, t)) }
+    private static func vars(_ l: [(String, Rgb)]) -> String { l.map { "--\($0.0):\($0.1.hex);" }.joined() }
+
+    private static func mix(_ t: Theme, _ tone: Tone) -> [(String, Rgb)] {
+        let a = Rgb(t.a)!, b = Rgb(t.b)!, h = lch(b).h, u = tone.lift, v = tone.vivid
+        func m(_ l: Double, _ c: Double) -> Rgb { rgb(l, c * t.tint * (l > 0.7 ? 1 : v), h) }
+        func deep(_ c: Rgb) -> Rgb { let x = lch(c); return rgb(min(x.l, 0.56), x.c, x.h) }
+        if tone.id == "claro" {
+            return [("pag", m(tone.page, 0.012)), ("fondo", m(0.992, 0.004)), ("suave", m(0.955, 0.018)), ("alto", m(0.935, 0.024)), ("toque", m(0.89, 0.034)), ("linea", m(0.8, 0.04)),
+                ("texto", m(0.25, 0.04)), ("tenue", m(0.46, 0.045)), ("color", deep(a)), ("color2", deep(b)), ("sobre", m(0.99, 0.004))]
+        }
+        return [("pag", tone.page == 0 ? Rgb(0, 0, 0) : m(tone.page, 0.03)), ("fondo", m(0.17 + u, 0.032)), ("suave", m(0.215 + u, 0.042)), ("alto", m(0.255 + u, 0.05)), ("toque", m(0.325 + u, 0.058)), ("linea", m(0.41 + u, 0.06 / v.squareRoot())),
+            ("texto", m(0.93 + u / 3, 0.018)), ("tenue", m(0.74 + u / 2, 0.036)), ("color", a), ("color2", b), ("sobre", m(0.18, 0.04))]
     }
 
     // ── OKLCH: a igual luminosidad, todos los tonos se ven igual de claros ──
@@ -75,7 +96,8 @@ struct Rgb {
 
 /// El fondo de la página de inicio.
 @MainActor enum Wallpaper {
-    static let all = [("negro", "Negro"), ("aurora", "Aurora"), ("ondas", "Ondas"), ("estrellas", "Estrellas"), ("ocaso", "Ocaso"), ("rayas", "Zarpazos")]
+    static let all = [("hogar", "Hogar"), ("colinas", "Colinas"), ("caramelo", "Caramelo"), ("tropico", "Trópico"), ("laguna", "Laguna"), ("papel", "Papel"), ("vivo", "Tus colores"),
+        ("aurora", "Aurora"), ("ondas", "Ondas"), ("ocaso", "Ocaso"), ("estrellas", "Estrellas"), ("rayas", "Zarpazos"), ("negro", "Negro")]
     static var file: URL { Store.dir.appendingPathComponent("fondo.jpg") }
 
     /// Guarda una copia del tamaño de la pantalla y de pie: una foto de móvil ocuparía cientos de megas en memoria.
@@ -88,6 +110,6 @@ struct Rgb {
 
     static var data: [String: Any] {
         let when = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)??.timeIntervalSince1970 ?? 0
-        return ["id": Store.s.Wallpaper == "propio" && when == 0 ? "negro" : Store.s.Wallpaper, "oscuro": Store.s.WallpaperDim, "url": "zarpa://propia/fondo.jpg?\(Int(when))"]
+        return ["id": Store.s.Wallpaper == "propio" && when == 0 ? "hogar" : Store.s.Wallpaper, "oscuro": Store.s.WallpaperDim, "liso": Store.s.WallColor, "url": "zarpa://propia/fondo.jpg?\(Int(when))"]
     }
 }

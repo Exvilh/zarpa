@@ -1,26 +1,25 @@
 name: Mac
 on:
   push:
-    branches: [mac]
+    paths: [mac/**, src/ui/**, src/escudo/**, src/Filters.cs, .github/workflows/mac.yml]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency: { group: mac, cancel-in-progress: true }
 jobs:
-  sonda:
+  compila:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sw_vers; xcodebuild -version; dotnet --list-sdks || true; sysctl -n hw.ncpu
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - timeout-minutes: 5
-        run: |
-          mkdir -p sal/bin
-          for r in osx-arm64 osx-x64; do dotnet publish mac/listas -c Release -r $r -o sal/$r -p:BaseIntermediateOutputPath=$PWD/sal/obj-$r/ -v q -nologo; done
-          lipo -create sal/osx-arm64/zarpa-listas sal/osx-x64/zarpa-listas -output sal/bin/zarpa-listas; codesign -f -s - sal/bin/zarpa-listas; ls -la sal/bin
-          time sal/bin/zarpa-listas sal/listas
-      - timeout-minutes: 3
-        run: swiftc -O mac/sonda/main.swift -o sal/sonda && (perl -e 'alarm 150; exec @ARGV' sal/sonda sal/listas sal/bin || true)
+      - run: bash mac/compila.sh
+      - name: Usarla y comprobarla
+        timeout-minutes: 6
+        run: mkdir -p pru datos; perl -e 'alarm 330; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" 2>&1 | tee pru/resultado.txt | grep -v "^20"; exit ${PIPESTATUS[0]}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: sonda, path: sal/bin }
+        with: { name: prueba, path: pru }
+      - uses: actions/upload-artifact@v4
+        with: { name: Zarpa-mac, path: mac/sal/Zarpa-mac.zip }

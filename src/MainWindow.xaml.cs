@@ -735,7 +735,7 @@ public partial class MainWindow : Window
     static System.Drawing.Color Of(System.Windows.Media.Color c) => System.Drawing.Color.FromArgb(c.R, c.G, c.B);
     /// Lo que se ve antes de que la página pinte: el mismo fondo que tendrá, para que no haya destellos.
     static System.Drawing.Color BackOf(string url) => url.StartsWith(Internal) ? Of(Themes.Page) : DarkOff(url) ? System.Drawing.Color.White : Of(WebBack);
-    static System.Windows.Media.Color WebBack => Store.S.ToneWebs && Themes.Tone.Id != "claro" ? Themes.Page : Colors.Black;
+    static System.Windows.Media.Color WebBack => Store.S.ToneWebs ? Themes.WebPage : Colors.Black;
 
     async Task ApplyDarkAsync()
     {

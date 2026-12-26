@@ -1,0 +1,75 @@
+import AppKit
+import WebKit
+
+/// --prueba=carpeta: usa el navegador solo, comprueba lo importante y deja capturas. Lo ejecuta GitHub en un Mac de verdad.
+@MainActor enum Trial {
+    private static var bad = 0
+    private static func check(_ n: String, _ ok: Bool, _ more: String = "") { print(ok ? "bien" : "MAL ", n, more); if !ok { bad += 1 } }
+    private static func wait(_ s: Double, _ until: () async -> Bool = { false }) async { let e = Date().addingTimeInterval(s); while Date() < e { if await until() { return }; try? await Task.sleep(nanoseconds: 150_000_000) } }
+    private static func js(_ t: Tab, _ s: String) async -> Any? { do { return try await t.web?.evaluateJavaScript(s) } catch { print("  ", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); return nil } }
+    private static func asyncJs(_ t: Tab, _ s: String) async -> Any? { do { return try await t.web?.callAsyncJavaScript(s, contentWorld: .page) } catch { print("  ", (error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error); return nil } }
+    private static func loaded(_ t: Tab, _ s: Double = 25) async { await wait(0.6); await wait(s) { !(t.web?.isLoading ?? true) }; await wait(1.2) }
+
+    static func run(_ b: Browser, _ out: URL) async {
+        setbuf(stdout, nil)
+        func photo(_ n: String) async {
+            await wait(0.5); b.window.displayIfNeeded()
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l\(b.window.windowNumber)", out.appendingPathComponent(n + ".png").path]; try? p.run()
+            await wait(8) { !p.isRunning }; if p.isRunning { p.terminate() }
+            if !FileManager.default.fileExists(atPath: out.appendingPathComponent(n + ".png").path), let i = try? await b.cur?.web?.takeSnapshot(configuration: nil), let t = i.tiffRepresentation { try? NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(n + "-web.png")) }
+        }
+        func light() async -> Double {
+            guard let i = try? await b.cur?.web?.takeSnapshot(configuration: nil), let t = i.tiffRepresentation, let r = NSBitmapImageRep(data: t) else { return -1 }
+            var s = 0.0, n = 0.0
+            for x in stride(from: 5, to: r.pixelsWide - 5, by: 23) { for y in stride(from: 5, to: r.pixelsHigh - 5, by: 23) { if let c = r.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) { s += 0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent; n += 1 } } }
+            return s / max(1, n)
+        }
+        print("macOS", ProcessInfo.processInfo.operatingSystemVersionString, Browser.agent)
+        let t0 = Date(); await Shield.whenReady()
+        check("listas compiladas", Shield.lists.count == 4, "\(Shield.lists.count) en \(Int(-t0.timeIntervalSinceNow)) s")
+
+        // Páginas propias
+        let home = b.cur!; await loaded(home)
+        check("inicio", await js(home, "$('fs').children.length") as? Int == Wallpaper.all.count)
+        _ = await js(home, "chrome.webview.postMessage({t:'acceso',op:'poner',url:'https://es.wikipedia.org/',title:''});chrome.webview.postMessage({t:'acceso',op:'poner',url:'https://github.com/',title:''});0")
+        await wait(15) { (await js(home, "datos.length===2&&datos.every(d=>d.Icon)") as? Bool) == true }
+        check("webs del inicio con su icono", (await js(home, "datos.length===2&&datos.every(d=>d.Icon)") as? Bool) == true)
+        _ = await js(home, "$('pe').click();document.querySelectorAll('#we input').forEach(i=>i.click());$('dl').click();0"); await wait(0.8)
+        check("widgets", await js(home, "$('wi').children.length") as? Int == 5)
+        _ = await js(home, "(()=>{const i=document.querySelector('.w-tiempo input');i.value='Sevilla';i.form.requestSubmit()})();0"); await wait(10) { (await js(home, "!!document.querySelector('.wt')") as? Bool) == true }
+        check("el tiempo", (await js(home, "!!document.querySelector('.wt')") as? Bool) == true)
+        await photo("1-inicio")
+        let set = b.open(Pages.settings); await loaded(set)
+        check("ajustes", await js(set, "document.querySelectorAll('nav a').length") as? Int == 7)
+        await photo("2-ajustes")
+        _ = await js(set, "pide('tono','vivo');pide('tema','electrico');0"); await wait(1); check("cambiar de tono", Themes.tone.id == "vivo" && Themes.current.id == "electrico"); await photo("3-vivo")
+        _ = await js(set, "pide('tono','claro');0"); await wait(1); await photo("4-claro")
+        _ = await js(set, "pide('tono','oscuro');pide('tema','zarpa');0"); await wait(0.5)
+
+        // Navegar
+        let web = b.open("https://example.com/?utm_source=x&a=1"); await loaded(web)
+        check("quita los códigos de seguimiento", web.url == "https://example.com/?a=1", web.url)
+        let shut = { (u: String) in "return await new Promise(r=>{const s=document.createElement('script');s.src='\(u)';s.onload=()=>r('entra');s.onerror=()=>r('fuera');document.head.append(s);setTimeout(()=>r('nada'),9000)})" }
+        check("bloquea anuncios", await asyncJs(web, shut("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) as? String == "fuera")
+        check("bloquea rastreadores", await asyncJs(web, shut("https://www.google-analytics.com/analytics.js")) as? String == "fuera")
+        check("deja pasar lo demás", await asyncJs(web, shut("https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js")) as? String == "entra")
+        check("disfraz", await js(web, "navigator.globalPrivacyControl===true") as? Bool == true)
+        check("no se ve el puente desde la web", await js(web, "typeof webkit==='undefined'||!webkit.messageHandlers||!webkit.messageHandlers.zarpa") as? Bool == true)
+        _ = await js(web, "location.href='zarpa://propia/ajustes.html';0"); await wait(1.5); check("una web no abre las páginas propias", web.url.hasPrefix("https://example.com"), web.url)
+        check("ventana de anuncios", Shield.isAdPopup(URL(string: "https://www.popads.net/x")!, opener: URL(string: "https://example.com")) && !Shield.isAdPopup(URL(string: "https://accounts.google.com/x")!, opener: URL(string: "https://example.com")))
+        var l = await light(); check("oscurece una web blanca", l >= 0 && l < 0.35, String(format: "%.2f", l)); await photo("5-ejemplo")
+        print("   motor de colores:", await js(web, "CSS.supports('-apple-color-filter','apple-invert-lightness()')") ?? "?")
+        let wiki = b.open("https://es.wikipedia.org/wiki/Panthera_leo"); await loaded(wiki); await wait(1); l = await light(); check("oscurece Wikipedia", l >= 0 && l < 0.4, String(format: "%.2f", l)); await photo("6-wikipedia")
+        let yt = b.open("https://www.youtube.com/watch?v=aqz-KE-bpKQ"); await loaded(yt); await wait(5); print("   YouTube:", await js(yt, "(()=>{const v=document.querySelector('video');return v?v.currentTime+' s, '+v.videoWidth+'x'+v.videoHeight:'sin vídeo'})()") ?? "?"); await photo("7-youtube")
+        b.open("https://github.com/Exvilh/zarpa"); await loaded(b.cur!); await photo("8-github")
+        check("visitas contadas", Store.uses.keys.contains("es.wikipedia.org"))
+        let n = b.tabs.count; b.close(b.cur!); await wait(0.4); check("cerrar pestaña", b.tabs.count == n - 1)
+        let d = b.open("https://github.com/Exvilh/zarpa/releases/download/v2.0.0/Zarpa.zip"); await wait(25) { FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path) && b.tabs.allSatisfy { $0.downloads == 0 } }; _ = d
+        check("descargar", FileManager.default.fileExists(atPath: out.appendingPathComponent("Zarpa.zip").path)); try? FileManager.default.removeItem(at: out.appendingPathComponent("Zarpa.zip"))
+        let old = Shield.date
+        do { try await Shield.update(); check("renueva las listas", Shield.date > old && Shield.lists.count == 4) } catch { check("renueva las listas", false, "\(error)") }
+        do { let r = try await Updater.check(); print("   versión publicada más nueva:", r?.version ?? "ninguna") } catch { check("pregunta por versiones", false, "\(error)") }
+        b.save(wait: true); check("guarda la sesión", FileManager.default.fileExists(atPath: Store.dir.appendingPathComponent("ajustes.json").path))
+        print(bad == 0 ? "TODO BIEN" : "\(bad) MAL"); exit(bad == 0 ? 0 : 1)
+    }
+}

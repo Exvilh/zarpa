@@ -15,6 +15,8 @@ public static class Themes
     public static readonly Tone[] Tones = [new("negro", "Negro", 0, 0), new("oscuro", "Oscuro", .19, .06), new("suave", "Suave", .275, .135), new("vivo", "Vivo", .33, .2, 3.4), new("claro", "Claro", .965, 0)];
     public static Tone Tone { get; private set; } = Tones[1];
     public static Color Page { get; private set; }
+    /// El de las webs oscurecidas: si el tono es vivo, más calmado, porque ahí se lee.
+    public static Color WebPage { get; private set; }
     public static readonly Theme[] All =
     [
         new("zarpa", "Zarpa", "#FF7A3D", "#F0358C"), new("ambar", "Ámbar", "#F5B041", "#E8642C"), new("limon", "Limón", "#E3DD3B", "#7CC836"),
@@ -59,6 +61,7 @@ public static class Themes
         r["AccentColor"] = tones[^3].C;
         r["Accent2Color"] = tones[^2].C;
         Page = tones[0].C;
+        WebPage = Tone.Id switch { "claro" => Colors.Black, "vivo" => Mix(t, Tones[2])[0].C, _ => Page };
         Css = ":root{" + Vars(tones) + "color-scheme:" + (Tone.Id == "claro" ? "only light" : "dark") + "}"
             + (Store.S.Motion ? "" : ":root{--quieto:1}*,::before,::after{animation:none!important;transition:none!important}");
     }

@@ -77,9 +77,16 @@ import WebKit
     static func darkOff(_ host: String?) -> Bool { !Store.s.DarkOn || Store.s.DarkOff.contains { host.map($0.covers) ?? false } }
 
     /// Pone en la pestaña las reglas y guiones que tocan en esa web. Devuelve la clave de lo puesto, para no repetirlo.
-    static func equip(_ c: WKUserContentController, host: String?, glow: Double, had: String) -> String {
+    static func equip(_ c: WKUserContentController, host: String?, mine: Bool, glow: Double, had: String) -> String {
+        if mine {
+            if had == "propia" { return had }
+            c.removeAllContentRuleLists(); c.removeAllUserScripts()
+            c.addUserScript(WKUserScript(source: prelude, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
+            return "propia"
+        }
         let ads = !adsOff(host), dark = !darkOff(host)
-        let key = "\(ads) \(dark) \(glow) \(Store.s.HidePrint) \(date.timeIntervalSince1970) \(ready)"
+        let own = Store.s.SelfDark.contains(host ?? "")
+        let key = "\(own) \(ads) \(dark) \(glow) \(Store.s.HidePrint) \(date.timeIntervalSince1970) \(ready)"
         if key == had { return key }
         c.removeAllContentRuleLists(); c.removeAllUserScripts()
         func add(_ js: String, page: Bool, all: Bool) { c.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: !all, in: page ? .page : world)) }
@@ -89,10 +96,10 @@ import WebKit
             let web = "if(/^(https?|about|blob|data):$/.test(location.protocol)){"
             add(web + "if(location.hostname==='www.youtube.com'){" + asset("youtube.js") + "\n}}", page: true, all: false)
             add(web + (texts["trampas.js"] ?? "") + "\n}", page: true, all: true)
-            if Store.s.HidePrint { add(web + asset("guardia.js").replacingOccurrences(of: "/*CLAVE*/1", with: String(Store.s.PrintKey)) + "\n}", page: true, all: true) }
+            if Store.s.HidePrint { add(web + asset("guardia.js").replacingOccurrences(of: "/*CLAVE*/1", with: String(Store.s.PrintKey)).replacingOccurrences(of: "Google Inc. (NVIDIA)", with: "Apple Inc.").replacingOccurrences(of: "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)", with: "Apple GPU") + "\n}", page: true, all: true) }
             add((texts["lento.js"] ?? "") + "\n" + (texts["cosmetica.js"] ?? ""), page: false, all: false)
         }
-        add(asset("noche.js").replacingOccurrences(of: "/*LUZ*/0", with: String(glow)).replacingOccurrences(of: "/*WEBKIT*/''", with: dark ? "'si'" : "'no'"), page: false, all: true)
+        add(asset("noche.js").replacingOccurrences(of: "/*LUZ*/0", with: String(glow)).replacingOccurrences(of: "/*OSCURO*/false", with: String(dark)).replacingOccurrences(of: "/*PROPIA*/false", with: String(own)), page: false, all: true)
         return key
     }
 

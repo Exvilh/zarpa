@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Zarpa</string>
+  <key>CFBundleDisplayName</key><string>Zarpa</string>
+  <key>CFBundleExecutable</key><string>Zarpa</string>
+  <key>CFBundleIdentifier</key><string>io.github.exvilh.zarpa</string>
+  <key>CFBundleIconFile</key><string>Zarpa</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>VERSION</string>
+  <key>CFBundleVersion</key><string>VERSION</string>
+  <key>CFBundleDevelopmentRegion</key><string>es</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSCameraUsageDescription</key><string>Una web a la que has dado permiso quiere usar la cámara.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Una web a la que has dado permiso quiere usar el micrófono.</string>
+  <key>NSLocationUsageDescription</key><string>Una web a la que has dado permiso quiere saber dónde estás.</string>
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Web</string><key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array></dict></array>
+  <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Página web</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSItemContentTypes</key><array><string>public.html</string><string>public.xhtml</string></array></dict></array>
+</dict></plist>
