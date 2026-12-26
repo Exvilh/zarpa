@@ -6,7 +6,7 @@
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="Vis"/>
     <DataTemplate x:Key="TabTpl" DataType="{x:Type l:Tab}">
-      <Border x:Name="b" CornerRadius="8,8,0,0" Margin="1,4,1,0" Padding="10,0,4,0" Background="Transparent"
+      <Border x:Name="b" CornerRadius="11,11,0,0" Margin="1,4,1,0" Padding="10,0,4,0" Background="Transparent"
               WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{Binding Title}"
               MouseLeftButtonDown="Tab_Down" MouseMove="Tab_Move" MouseDown="Tab_Middle">
         <DockPanel>
@@ -43,7 +43,7 @@
     </DataTemplate>
     <Style x:Key="PanelBox" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-      <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="6"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="6"/>
     </Style>
     <Style x:Key="PanelNote" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Dim}"/><Setter Property="TextWrapping" Value="Wrap"/>
@@ -81,7 +81,7 @@
         <Button x:Name="DarkBtn" Style="{StaticResource Icon}" Content="&#xE708;" Click="Dark_Click" ToolTip="Modo oscuro y luz cálida" AutomationProperties.Name="Modo oscuro"></Button>
         <Button x:Name="MenuBtn" Style="{StaticResource Icon}" Content="&#xE712;" Click="Menu_Click" ToolTip="Menú" AutomationProperties.Name="Menú"/>
       </StackPanel>
-      <Border x:Name="AddrBox" Background="{DynamicResource Bg}" CornerRadius="8" Margin="0,5" BorderThickness="1" BorderBrush="Transparent">
+      <Border x:Name="AddrBox" Background="{DynamicResource Bg}" CornerRadius="16" Margin="0,5" BorderThickness="1" BorderBrush="Transparent">
         <DockPanel>
           <Button x:Name="StarBtn" DockPanel.Dock="Right" Style="{StaticResource Icon}" Height="28" Content="&#xE734;" Click="Star_Click"
                   ToolTip="Guardar en favoritos (Ctrl+D)" AutomationProperties.Name="Guardar en favoritos"/>
@@ -119,7 +119,7 @@
       </DockPanel>
     </Border>
 
-    <Grid x:Name="Views" Grid.Row="4" Background="Black">
+    <Grid x:Name="Views" Grid.Row="4" Background="{DynamicResource Page}">
       <TextBlock x:Name="Boot" Text="Abriendo Zarpa…" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15"/>
     </Grid>
 

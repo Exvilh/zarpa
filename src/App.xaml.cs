@@ -14,7 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // Uso: Zarpa.exe [url] [--datos=carpeta] [--depurar=puerto] [--dormir=segundos] [--memoria=GB] [--compilar=carpeta con las listas]
+        // Uso: Zarpa.exe [url] [--datos=carpeta] [--depurar=puerto] [--dormir=segundos] [--memoria=GB] [--cuentas=servidor] [--compilar=carpeta con las listas]
         string? Opt(string n) => e.Args.FirstOrDefault(a => a.StartsWith($"--{n}="))?[(n.Length + 3)..];
         var url = e.Args.FirstOrDefault(a => !a.StartsWith("--"));
         if (url != null && File.Exists(url)) url = new Uri(Path.GetFullPath(url)).AbsoluteUri;
@@ -46,6 +46,7 @@ public partial class App : Application
 
         Ask.DarkenSystemDialogs();
         Store.Load();
+        Account.Load(Opt("cuentas"));
         Themes.Apply();
         var win = new MainWindow(url, Opt("depurar"));
         MainWindow = win;

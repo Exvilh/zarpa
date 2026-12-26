@@ -35,6 +35,7 @@ public class Tab : INotifyPropertyChanged
     public bool Ready;            // vista creada de antemano, a la espera de su primera página
     public bool Fresh;            // ventana abierta por una web que aún no ha cargado nada
     public string Opener = "";
+    public string Host = "";       // última web vista: para contar solo las llegadas
     public int Downloads;         // en curso: con alguna, no se duerme
     public bool Typed;            // tiene algo escrito sin enviar: no se descarga
     public DateTime LastSeen = DateTime.UtcNow;
@@ -52,7 +53,8 @@ public class HasValue : System.Windows.Data.IValueConverter
 public class TabPanel : Panel
 {
     const double Max = 220, H = 36;
-    double _w;
+    double _w, _drawn;
+    readonly Dictionary<UIElement, double> _at = [];
     protected override Size MeasureOverride(Size a)
     {
         var n = InternalChildren.Count;
@@ -64,7 +66,23 @@ public class TabPanel : Panel
     protected override Size ArrangeOverride(Size f)
     {
         var x = 0.0;
-        foreach (UIElement c in InternalChildren) { c.Arrange(new Rect(x, 0, _w, H)); x += _w; }
+        var resized = _drawn != _w && _at.Count == InternalChildren.Count; // al cambiar el ancho de la ventana, siguen al ratón
+        _drawn = _w;
+        foreach (UIElement c in InternalChildren)
+        {
+            c.Arrange(new Rect(x, 0, _w, H));
+            // Las que ya estaban se deslizan hasta su sitio; la nueva sube desde abajo.
+            if (!_at.TryGetValue(c, out var was)) { if (_at.Count > 0) Motion.Enter(c, 14, ms: 230); }
+            else if (Math.Abs(was - x) > .5 && Motion.On && !resized)
+            {
+                var t = c.RenderTransform is TranslateTransform { IsFrozen: false } old ? old : new TranslateTransform();
+                c.RenderTransform = t;
+                Motion.To(t, TranslateTransform.XProperty, 0, 200, from: was + t.X - x);
+            }
+            _at[c] = x;
+            x += _w;
+        }
+        foreach (var gone in _at.Keys.Where(k => !InternalChildren.Contains(k)).ToList()) _at.Remove(gone);
         return f;
     }
 }

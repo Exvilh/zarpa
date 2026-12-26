@@ -20,7 +20,7 @@ namespace Zarpa;
 
 public partial class MainWindow : Window
 {
-    const string Internal = "https://zarpa.internal/";
+    internal const string Internal = "https://zarpa.internal/";
     const string StartUrl = Internal + "inicio.html";
     const string HistoryUrl = Internal + "historial.html";
     const string DrmUrl = Internal + "drm.html";
@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         Height = Store.S.Height;
         if (Store.S.Maximized) WindowState = WindowState.Maximized;
         TabList.ItemsSource = _tabs;
+        Motion.Popups(SuggestPop, DarkPop, AdsPop, MenuPop);
         SetChrome();
         RefreshFavorites();
         RefreshShields();
@@ -60,10 +61,12 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             // El control WebView2 cierra la ventana entera cuando una web hace window.close(); aquí solo debe cerrarse su pestaña.
-            if (new System.Diagnostics.StackTrace().GetFrames().Any(f => f.GetMethod()?.Name == "CoreWebView2_WindowCloseRequested")) e.Cancel = true;
+            // Llega como un Close() que Zarpa no ha pedido. Alt+F4, la barra de tareas y el apagado del equipo no pasan por Close().
+            if (!_asked && new System.Diagnostics.StackTrace().GetFrames().Any(f => f.GetMethod() is { Name: "InternalClose" } m && m.DeclaringType == typeof(Window))) e.Cancel = true;
             else if (Store.S.ClearOnExit && !_cleared && Profile != null) { e.Cancel = true; _ = ClearAndCloseAsync(); }
             else Shut();
         };
+        Application.Current.SessionEnding += (_, _) => _asked = true;
         SourceInitialized += (_, _) =>
         {
             Ask.DarkTitle(this);
@@ -119,6 +122,31 @@ public partial class MainWindow : Window
         _ = KeepListsFreshAsync();
         await Task.Delay(1500);
         await PrepareSpareAsync();
+        _ = KeepAccountFreshAsync();
+    }
+
+    /// Lo que cambias aquí se manda a los pocos segundos; lo de los otros equipos se pregunta cada cuarto de hora y al volver a la ventana.
+    async Task KeepAccountFreshAsync()
+    {
+        if (!Account.Ready) return;
+        Account.Changed += ShowSettings;
+        Account.Arrived += async () => { ApplyTheme(); TellStart(); RefreshFavorites(); RefreshBar(); RefreshShields(); await ApplyDarkAsync(); };
+        Activated += async (_, _) => { if (DateTime.Now - Account.LastTry > TimeSpan.FromMinutes(3)) await Account.SyncAsync(); };
+        while (!_closing) { await Account.SyncAsync(); await Task.Delay(TimeSpan.FromMinutes(15)); }
+    }
+
+    string _accountText = ""; bool _accountBusy;
+    async Task OnAccountOrderAsync(string op, JsonElement m)
+    {
+        if (_accountBusy) return;
+        (_accountBusy, _accountText) = (true, ""); ShowSettings();
+        try
+        {
+            if (op == "entrar") _accountText = await Account.EnterAsync(m.GetProperty("v").GetString() ?? "", m.GetProperty("clave").GetString() ?? "", m.GetProperty("nueva").GetBoolean()) ?? "";
+            else if (op == "sincronizar") await Account.SyncAsync();
+            else await Account.LeaveAsync(op == "borrarcuenta");
+        }
+        finally { _accountBusy = false; ShowSettings(); }
     }
 
     Tab? _spare; // vista ya creada: al abrir una pestaña no hay que esperar a que el motor la prepare
@@ -238,7 +266,7 @@ public partial class MainWindow : Window
             var f = await Shield.CompileAsync(texts, valid);
             File.WriteAllLines(Path.Combine(Store.Dir, "compilado.txt"), f.Stats.Select(x => $"{x.Value,8} {x.Key}"));
         });
-        Close();
+        Quit();
     }
 
     /// Las pestañas que llevan un rato sin verse dejan de gastar procesador y sueltan memoria. Al volver, siguen donde estaban.
@@ -252,7 +280,7 @@ public partial class MainWindow : Window
             {
                 if (t.View?.CoreWebView2 is not { IsSuspended: false } c) continue;
                 t.Typed = await c.ExecuteScriptAsync(TypedJs) != "false";
-                if (t != _cur) await c.TrySuspendAsync();
+                if (t != _cur && t.Downloads == 0) await c.TrySuspendAsync();
             }
             catch (Exception ex) when (ex is COMException or InvalidOperationException) { } // cerrada entretanto
         }
@@ -267,7 +295,7 @@ public partial class MainWindow : Window
     {
         var tight = Memory.Tight;
         if (!Memory.Saving && !tight) return;
-        var asleep = _tabs.Where(t => t != _cur && !t.Typed && !t.Fresh && t.View?.CoreWebView2 is { IsSuspended: true }).OrderBy(t => t.LastSeen).ToList();
+        var asleep = _tabs.Where(t => t != _cur && !t.Typed && !t.Fresh && t.Downloads == 0 && t.View?.CoreWebView2 is { IsSuspended: true }).OrderBy(t => t.LastSeen).ToList();
         var extra = _tabs.Count(t => t.View != null) - MaxAlive;
         foreach (var t in asleep)
         {
@@ -286,7 +314,7 @@ public partial class MainWindow : Window
     void Restart()
     {
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, [.. App.KeptArgs, $"--esperar={Environment.ProcessId}"]));
-        Close();
+        Quit();
     }
 
     void SaveSession()
@@ -297,15 +325,18 @@ public partial class MainWindow : Window
         Store.SaveSettings();
     }
 
+    bool _asked; // el cierre lo ha pedido Zarpa
+    void Quit() { _asked = true; Close(); }
+
     void Shut()
     {
+        _closing = true;
         _save.Stop();
         Store.S.Maximized = _full ? _wasMax : WindowState == WindowState.Maximized;
         if (WindowState == WindowState.Normal) { Store.S.Width = Width; Store.S.Height = Height; }
         SaveSession();
         Store.SaveSettings();
         Store.SaveHistory();
-        _closing = true;
         foreach (var t in _tabs) t.View?.Dispose();
         _spare?.View?.Dispose();
     }
@@ -376,7 +407,7 @@ public partial class MainWindow : Window
         }
         var v = t.View = new WebView2
         {
-            DefaultBackgroundColor = Store.S.DarkOn ? System.Drawing.Color.Black : System.Drawing.Color.White,
+            DefaultBackgroundColor = BackOf(t.Url),
             Visibility = t == _cur ? Visibility.Visible : Visibility.Hidden,
         };
         v.GotFocus += (_, _) => ClosePopups(); // el clic dentro de la web no llega a WPF
@@ -399,6 +430,7 @@ public partial class MainWindow : Window
 
         c.AddWebResourceRequestedFilter(Internal + "*", CoreWebView2WebResourceContext.Document);
         c.AddWebResourceRequestedFilter(Internal + "fondo.jpg*", CoreWebView2WebResourceContext.Image);
+        c.AddWebResourceRequestedFilter(Internal + "icono/*", CoreWebView2WebResourceContext.Image);
         c.WebResourceRequested += (_, e) => ServeInternal(e);
         c.WebMessageReceived += (_, e) =>
         {
@@ -429,7 +461,13 @@ public partial class MainWindow : Window
             if (t == _cur) RefreshBar();
             if (e.WebErrorStatus == CoreWebView2WebErrorStatus.HostNameNotResolved && Store.S.SecureDns)
                 ShowInfo("No se encuentra esa web. Si te pasa con todas, esta red no admite el DNS cifrado.", "Apagarlo y reiniciar", () => { Store.S.SecureDns = false; Store.SaveSettings(); Restart(); });
-            if (e.IsSuccess && c.Source.StartsWith("http") && !c.Source.StartsWith(Internal)) Store.Visit(c.Source, c.DocumentTitle);
+            if (e.IsSuccess && c.Source.StartsWith("http") && !c.Source.StartsWith(Internal)) 
+            {
+                var host = new Uri(c.Source).Host;
+                Store.Visit(c.Source, c.DocumentTitle, host != t.Host);
+                t.Host = host;
+                _ = GrabIconAsync(t, c);
+            }
         };
         c.FaviconChanged += async (_, _) =>
         {
@@ -469,16 +507,28 @@ public partial class MainWindow : Window
                 return;
             }
             var background = (GetAsyncKeyState(0x11) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 1) != 0; // Ctrl o botón central
-            using var d = e.GetDeferral();
+            var d = e.GetDeferral();
             e.Handled = true;
             var n = NewTab(e.Uri);
             (n.Title, n.Fresh, n.Opener) = ("Cargando…", true, c.Source);
             _tabs.Insert(_tabs.IndexOf(t) + 1, n);
-            await CreateViewAsync(n, false);
-            if (n.View?.CoreWebView2 is not { } core) return;
-            e.NewWindow = core; // conserva window.opener: lo necesitan los inicios de sesión emergentes
+            t.Downloads++; // mientras tanto, la que la abre no se duerme ni se descarga
+            try { await CreateViewAsync(n, false); } finally { t.Downloads--; }
+            // Si la cerraron entretanto, el motor ya no puede atender la petición (tocarla cierra el programa): la nueva va por su cuenta.
+            var alive = t.View?.CoreWebView2 == c;
+            if (n.View?.CoreWebView2 is not { } core) { if (alive) d.Complete(); return; }
+            if (alive) { e.NewWindow = core; d.Complete(); } // conserva window.opener: lo necesitan los inicios de sesión emergentes
+            else core.Navigate(n.Url);
             if (!background) await SelectAsync(n);
         };
+    }
+
+    async Task GrabIconAsync(Tab t, CoreWebView2 c)
+    {
+        if (!Store.S.ShowApps) return;
+        await Task.Delay(1500); // primero, la página
+        try { if (t.View?.CoreWebView2 == c && await Apps.GrabAsync(c)) TellStart(); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or IOException or JsonException) { } // pestaña cerrada entretanto
     }
 
     async Task CloseAsync(Tab t)
@@ -542,6 +592,7 @@ public partial class MainWindow : Window
 
     void RefreshBar()
     {
+        if (_closing) return; // las vistas ya no existen, y al cerrarse la ventana aún avisa de que la barra pierde el cursor
         var url = _cur?.Url ?? "";
         var own = url.StartsWith(Internal);
         if (!_typing) Addr.Text = own ? "" : url;
@@ -588,7 +639,7 @@ public partial class MainWindow : Window
     {
         if (on == (Wick.Visibility == Visibility.Visible)) return;
         Wick.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        WickMove.BeginAnimation(TranslateTransform.XProperty, !on || !SystemParameters.ClientAreaAnimation ? null
+        WickMove.BeginAnimation(TranslateTransform.XProperty, !on || !Motion.On ? null
             : new System.Windows.Media.Animation.DoubleAnimation(-0.7, 0.9, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
     }
 
@@ -649,7 +700,7 @@ public partial class MainWindow : Window
 
     void Back_Click(object s, RoutedEventArgs e) { if (Core?.CanGoBack == true) Core.GoBack(); }
     void Fwd_Click(object s, RoutedEventArgs e) { if (Core?.CanGoForward == true) Core.GoForward(); }
-    void Reload_Click(object s, RoutedEventArgs e) { if (_cur?.Loading == true) Core?.Stop(); else Core?.Reload(); }
+    void Reload_Click(object s, RoutedEventArgs e) { if (_cur?.Loading == true) Core?.Stop(); else { Motion.Spin(ReloadBtn); Core?.Reload(); } }
 
     // ───────── Favoritos ─────────
 
@@ -667,6 +718,7 @@ public partial class MainWindow : Window
         Store.SaveFavorites();
         RefreshFavorites();
         RefreshBar();
+        Motion.Pop(StarBtn);
     }
     void Fav_Click(object s, RoutedEventArgs e) => Go(((Page)((FrameworkElement)s).DataContext).Url);
     void Fav_Remove(object s, MouseButtonEventArgs e)
@@ -704,13 +756,20 @@ public partial class MainWindow : Window
     async Task SyncDarkAsync(Tab t, string url)
     {
         if (t.View?.CoreWebView2 is not { } c || (c.IsSuspended && t != _cur)) return; // dormida: se pone al día al volver
-        var off = !Store.S.DarkOn || (HostOf(url) is { } h && Store.S.DarkOff.Contains(h));
+        var back = BackOf(url);
+        if (t.View.DefaultBackgroundColor != back) t.View.DefaultBackgroundColor = back;
+        var off = DarkOff(url);
         if (off == t.DarkSuspended) return;
         t.DarkSuspended = off;
-        t.View.DefaultBackgroundColor = off ? System.Drawing.Color.White : System.Drawing.Color.Black;
         try { await c.CallDevToolsProtocolMethodAsync("Emulation.setAutoDarkModeOverride", off ? "{\"enabled\":false}" : "{}"); }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { } // pestaña cerrada entretanto
     }
+
+    static bool DarkOff(string url) => !Store.S.DarkOn || (HostOf(url) is { } h && Store.S.DarkOff.Contains(h));
+    static System.Drawing.Color Of(System.Windows.Media.Color c) => System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+    /// Lo que se ve antes de que la página pinte: el mismo fondo que tendrá, para que no haya destellos.
+    static System.Drawing.Color BackOf(string url) => url.StartsWith(Internal) ? Of(Themes.Page) : DarkOff(url) ? System.Drawing.Color.White : Of(WebBack);
+    static System.Windows.Media.Color WebBack => Store.S.ToneWebs ? Themes.WebPage : Colors.Black;
 
     async Task ApplyDarkAsync()
     {
@@ -739,7 +798,7 @@ public partial class MainWindow : Window
         if (t.View?.CoreWebView2 is not { } c) return;
         if (_glow < 0) _glow = GlowNow();
         var old = t.NightScript;
-        t.NightScript = await c.AddScriptToExecuteOnDocumentCreatedAsync(NightJs.Replace("/*LUZ*/0", _glow.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        t.NightScript = await c.AddScriptToExecuteOnDocumentCreatedAsync(NightJs.Replace("/*LUZ*/0", _glow.ToString(System.Globalization.CultureInfo.InvariantCulture)).Replace("/*NEGRO*/#000", Themes.Hex(WebBack)));
         if (old != null) c.RemoveScriptToExecuteOnDocumentCreated(old);
     }
 
@@ -749,7 +808,7 @@ public partial class MainWindow : Window
         if (g == _glow && !force) return;
         _glow = g;
         if (_spare is { View.CoreWebView2: not null } s) await SetNightScriptAsync(s);
-        var js = $"document.dispatchEvent(new CustomEvent('zarpa',{{detail:{{luz:{g.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}}}))";
+        var js = $"document.dispatchEvent(new CustomEvent('zarpa',{{detail:{{luz:{g.ToString(System.Globalization.CultureInfo.InvariantCulture)},negro:'{Themes.Hex(WebBack)}'}}}}))";
         foreach (var t in _tabs.ToList())
         {
             try
@@ -763,7 +822,7 @@ public partial class MainWindow : Window
         }
     }
 
-    async Task ApplyAdsAsync()
+    async Task ApplyAdsAsync(bool reload = true)
     {
         Store.SaveSettings();
         RefreshShields();
@@ -771,7 +830,7 @@ public partial class MainWindow : Window
         try
         {
             await Shield.ApplyAsync(p);
-            Core?.Reload();
+            if (reload) Core?.Reload();
         }
         catch (Exception ex) { ShowInfo("No se pudo aplicar el cambio: " + ex.Message); }
     }
@@ -890,6 +949,7 @@ public partial class MainWindow : Window
         await p.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache
             | CoreWebView2BrowsingDataKinds.BrowsingHistory | CoreWebView2BrowsingDataKinds.DownloadHistory);
         Store.ClearHistory();
+        Apps.Clear();
     }
 
     async Task ClearAndCloseAsync()
@@ -898,7 +958,7 @@ public partial class MainWindow : Window
         try { await ClearAsync(Profile!).WaitAsync(TimeSpan.FromSeconds(20)); }
         catch (Exception ex) when (ex is COMException or TimeoutException or InvalidOperationException) { } // se cierra igualmente
         _cleared = true;
-        Close();
+        Quit();
     }
 
     void ShowInfo(string text, string? action = null, Action? run = null)
@@ -908,6 +968,7 @@ public partial class MainWindow : Window
         _offering = false;
         InfoAct.Content = action;
         InfoAct.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        if (Info.Visibility != Visibility.Visible) Motion.Enter(Info, -14);
         Info.Visibility = Visibility.Visible;
     }
     void InfoClose_Click(object s, RoutedEventArgs e) => Info.Visibility = Visibility.Collapsed;
@@ -920,24 +981,42 @@ public partial class MainWindow : Window
     void ServeInternal(CoreWebView2WebResourceRequestedEventArgs e)
     {
         var name = new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
-        if (name == "fondo.jpg")
+        if (name == "fondo.jpg" || name.StartsWith("icono/"))
         {
-            // Solo las páginas propias: una web no debe poder saber qué imagen tienes puesta.
+            // Solo las páginas propias: una web no debe poder saber qué imagen tienes puesta ni qué webs usas.
             var own = e.Request.Headers.Contains("Referer") && e.Request.Headers.GetHeader("Referer").StartsWith(Internal);
-            e.Response = own && File.Exists(Wallpaper.FilePath)
-                ? _env!.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(Wallpaper.FilePath)), 200, "OK", "Content-Type: image/jpeg\r\nCache-Control: private, max-age=31536000\r\nCross-Origin-Resource-Policy: same-origin")
-                : _env!.CreateWebResourceResponse(null, 404, "Not Found", "");
+            var data = !own ? null : name != "fondo.jpg" ? Apps.Icon(Uri.UnescapeDataString(name[6..])) : File.Exists(Wallpaper.FilePath) ? File.ReadAllBytes(Wallpaper.FilePath) : null;
+            e.Response = data is null ? _env!.CreateWebResourceResponse(null, 404, "Not Found", "")
+                : _env!.CreateWebResourceResponse(new MemoryStream(data), 200, "OK", $"Content-Type: {Apps.TypeOf(data) ?? "image/jpeg"}\r\nCache-Control: private, max-age=31536000\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
             return;
         }
         if (!_pages.TryGetValue(name, out var html))
             using (var r = GetType().Assembly.GetManifestResourceStream(name)) _pages[name] = html = r is null || !name.EndsWith(".html") ? null : new StreamReader(r).ReadToEnd();
         if (html is null) { e.Response = _env!.CreateWebResourceResponse(null, 404, "Not Found", ""); return; }
         // Con los colores ya dentro, la página no parpadea al abrirse.
-        var body = new MemoryStream(Encoding.UTF8.GetBytes(html.Replace("/*BASE*/", BaseCss).Replace("/*FONDOS*/", WallCss).Replace("/*TEMA*/", Themes.Css).Replace("/*FONDO*/0", JsonSerializer.Serialize(Wallpaper.Data))));
+        var body = new MemoryStream(Encoding.UTF8.GetBytes(name == "inicio.html" ? Fill(html).Replace("/*WIDGETS*/", WidgetsJs).Replace("/*INICIO*/0", JsonSerializer.Serialize(StartData())) : Fill(html)));
         e.Response = _env!.CreateWebResourceResponse(body, 200, "OK", "Content-Type: text/html; charset=utf-8\r\nX-Frame-Options: DENY\r\nCache-Control: no-store");
     }
     readonly Dictionary<string, string?> _pages = [];
-    static readonly string BaseCss = Asset("base.css"), WallCss = Asset("fondos.css");
+    static readonly string BaseCss = Asset("base.css"), WallCss = Asset("fondos.css"), WidgetsJs = Asset("widgets.js");
+    static string Fill(string html) => html.Replace("/*BASE*/", BaseCss).Replace("/*FONDOS*/", WallCss).Replace("/*TEMA*/", Themes.Css);
+
+    static object StartData() => new
+    {
+        fondo = Wallpaper.Data, reloj = Store.S.ShowClock, accesos = Store.S.ShowApps, webs = Store.S.ShowApps ? Apps.Data : Array.Empty<object>(), widgets = Store.S.Widgets,
+        fondos = Wallpaper.All.Select(x => new { x.Id, x.Name }), mac = false,
+    };
+    void TellStart() => Tell(StartUrl, StartData());
+
+    async Task OnAppOrderAsync(CoreWebView2 c, JsonElement m)
+    {
+        Apps.Order(m);
+        TellStart();
+        ShowSettings();
+        if (m.GetProperty("op").GetString() == "poner" && await Apps.FetchAsync(c, m.GetProperty("url").GetString()!)) TellStart();
+    }
+
+    void TellMemory() => Tell(Internal, new { memoria = new { mb = Memory.UsedMb(_env!.GetProcessInfos().Select(p => p.ProcessId)), total = Memory.TotalMb, pest = _tabs.Count, duermen = _tabs.Count(t => t.View is null || t.View.CoreWebView2 is { IsSuspended: true }) } });
 
     void OnInternalMessage(Tab t, CoreWebView2 c, string json)
     {
@@ -945,9 +1024,21 @@ public partial class MainWindow : Window
         switch (d.RootElement.GetProperty("t").GetString())
         {
             case "datos":
-                object items = c.Source.StartsWith(HistoryUrl) ? Store.History.Take(1000) : Store.Favorites;
-                c.PostWebMessageAsJson(JsonSerializer.Serialize(items));
+                if (c.Source.StartsWith(HistoryUrl)) c.PostWebMessageAsJson(JsonSerializer.Serialize(Store.History.Take(1000)));
                 break;
+            case "acceso": _ = OnAppOrderAsync(c, d.RootElement.Clone()); break;
+            case "widgets":
+                var text = d.RootElement.GetProperty("v").GetString() ?? "[]";
+                if (text.Length > 200_000) break;
+                Store.S.Widgets = text;
+                Store.SaveSettings();
+                foreach (var x in _tabs.Where(x => x != t && x.Url.StartsWith(StartUrl)).ToList())
+                    try { if (x.View?.CoreWebView2 is { IsSuspended: false } o) o.PostWebMessageAsJson(JsonSerializer.Serialize(StartData())); }
+                    catch (Exception ex) when (ex is COMException or InvalidOperationException) { } // cerrada entretanto
+                break;
+            case "fondo": Store.S.Wallpaper = d.RootElement.GetProperty("v").GetString() ?? "hogar"; ApplyWallpaper(); break;
+            case "memoria": TellMemory(); break;
+            case "ajustes": Dispatcher.BeginInvoke(async () => await OpenAsync(SettingsUrl + "#inicio")); break;
             case "ext":
                 if (c.Source.StartsWith(ExtUrl)) _ = OnExtensionOrderAsync(d.RootElement.Clone());
                 break;
@@ -966,8 +1057,28 @@ public partial class MainWindow : Window
             switch (op.GetString())
             {
                 case "tema": Store.S.Theme = m.GetProperty("v").GetString() ?? ""; Store.S.ThemeDaily = false; ApplyTheme(); return;
-                case "fondo": Store.S.Wallpaper = m.GetProperty("v").GetString() ?? "negro"; ApplyWallpaper(); return;
+                case "fondo": Store.S.Wallpaper = m.GetProperty("v").GetString() ?? "hogar"; ApplyWallpaper(); return;
                 case "oscuro": Store.S.WallpaperDim = Math.Clamp(m.GetProperty("v").GetInt32(), 0, 85); ApplyWallpaper(); return;
+                case "liso":
+                    if (Themes.Parse(m.GetProperty("v").GetString() ?? "") is null) return;
+                    (Store.S.WallColor, Store.S.Wallpaper) = (m.GetProperty("v").GetString()!, "liso");
+                    ApplyWallpaper();
+                    return;
+                case "tono": Store.S.Tone = m.GetProperty("v").GetString() ?? ""; ApplyTheme(); await ApplyDarkAsync(); return;
+                case "luz": Store.S.Glow = Math.Clamp(m.GetProperty("v").GetInt32(), 0, 100); await RefreshGlowAsync(); return;
+                case "entrar" or "salir" or "borrarcuenta" or "sincronizar": await OnAccountOrderAsync(op.GetString()!, m); return;
+                case "memoria": TellMemory(); return;
+                case "listas": Update_Click(this, new RoutedEventArgs()); return;
+                case "limpiar": _ = Dispatcher.BeginInvoke(() => Clear_Click(this, new RoutedEventArgs())); return;
+                case "recuperar": Store.S.AppsHidden.Clear(); Store.SaveSettings(); TellStart(); break;
+                case "sitio":
+                    var ads = m.GetProperty("l").GetString() == "AdsAllowed";
+                    (ads ? Store.S.AdsAllowed : Store.S.DarkOff).Remove(m.GetProperty("v").GetString()!);
+                    if (ads) await ApplyAdsAsync(false); else await ApplyDarkAsync();
+                    break;
+                case "abrir":
+                    if (m.GetProperty("v").GetString() switch { "historial" => HistoryUrl, "extensiones" => ExtUrl, "drm" => DrmUrl, "inicio" => StartUrl, "codigo" => "https://github.com/Exvilh/zarpa", _ => null } is { } u) await OpenAsync(u);
+                    return;
                 case "imagen":
                     await System.Windows.Threading.Dispatcher.Yield(); // un cuadro abierto dentro de un aviso del motor congela las páginas
                     var f = new Microsoft.Win32.OpenFileDialog { Title = "Elige una imagen", Filter = "Imágenes|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.heic;*.avif" };
@@ -991,6 +1102,14 @@ public partial class MainWindow : Window
             switch (k.GetString())
             {
                 case "ThemeDaily": Store.S.ThemeDaily = on; ApplyTheme(); return;
+                case "Motion": Store.S.Motion = on; Motion.Apply(); ApplyTheme(); return;
+                case "ToneWebs": Store.S.ToneWebs = on; await ApplyDarkAsync(); break;
+                case "ShowClock": Store.S.ShowClock = on; TellStart(); break;
+                case "ShowApps": Store.S.ShowApps = on; TellStart(); break;
+                case "ShowUsed": Store.S.ShowUsed = on; TellStart(); break;
+                case "DarkOn": Store.S.DarkOn = on; await ApplyDarkAsync(); break;
+                case "GlowByHour": Store.S.GlowByHour = on; await RefreshGlowAsync(); break;
+                case "AdsBlocked": Store.S.AdsBlocked = on; await ApplyAdsAsync(false); break;
                 case "UpdateNotice": Store.S.UpdateNotice = on; break;
                 case "ClearOnExit": Store.S.ClearOnExit = on; break;
                 case "SafeBrowsing": Store.S.SafeBrowsing = on; restart = true; break;
@@ -1017,9 +1136,11 @@ public partial class MainWindow : Window
         var s = Store.S;
         Tell(SettingsUrl, new
         {
-            s.SafeBrowsing, s.BlockThirdParty, s.SecureDns, s.HidePrint, s.ClearOnExit, s.ThemeDaily, s.UpdateNotice, SaveMemory = Memory.Saving, Dns = s.DnsProvider,
+            s.SafeBrowsing, s.BlockThirdParty, s.SecureDns, s.HidePrint, s.ClearOnExit, s.ThemeDaily, s.UpdateNotice, s.ToneWebs, s.Motion, s.ShowClock, s.ShowApps, s.ShowUsed, s.DarkOn, s.GlowByHour, s.AdsBlocked, s.DarkOff, s.AdsAllowed, s.Glow, Hidden = s.AppsHidden.Count,
+            Tone = Themes.Tone.Id, Tones = Themes.Tones.Select(t => new { t.Id, t.Name, Css = Themes.Preview(t) }), SaveMemory = Memory.Saving, Dns = s.DnsProvider,
             Theme = Themes.Current.Id, Color = Themes.Current.A, Themes = Themes.All.Select(t => new { t.Id, t.Name, t.A, t.B }),
             Wall = Wallpaper.Data, Walls = Wallpaper.All.Select(x => new { x.Id, x.Name }),
+            Cuenta = !Account.Ready ? null : new { user = Account.User, texto = _accountText != "" ? _accountText : Account.Problem, mal = _accountText != "", ocupado = _accountBusy, hace = Account.LastSync == default ? -1 : (int)(DateTime.Now - Account.LastSync).TotalMinutes },
             Version = Updater.Current.ToString(), Update = _updateText, State = _updateState,
             Lists = Shield.ListsDate.ToLocalTime().ToString("d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es")),
         });
@@ -1036,15 +1157,17 @@ public partial class MainWindow : Window
     void ApplyTheme()
     {
         Themes.Apply();
+        Ask.DarkTitle(this);
         Store.SaveSettings();
         Tell(Internal, new { tema = Themes.Css });
+        foreach (var t in _tabs) if (t.View?.CoreWebView2 != null && t.Url.StartsWith(Internal)) t.View.DefaultBackgroundColor = Of(Themes.Page);
         ShowSettings();
     }
 
     void ApplyWallpaper()
     {
         Store.SaveSettings();
-        Tell(StartUrl, new { fondo = Wallpaper.Data });
+        TellStart();
         ShowSettings();
     }
 
@@ -1148,7 +1271,7 @@ public partial class MainWindow : Window
 
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Max_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    void Close_Click(object s, RoutedEventArgs e) => Close();
+    void Close_Click(object s, RoutedEventArgs e) => Quit();
 
     async void Keys(object s, KeyEventArgs e)
     {

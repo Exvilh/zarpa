@@ -1,4 +1,8 @@
 bin/
 obj/
-app/
+/app/
 *.user
+
+/mac/sal/
+node_modules/
+.wrangler/

@@ -1,0 +1,27 @@
+// Con el servidor en marcha (npm run dev): node pruebas/servidor.mjs [dirección]
+import { randomBytes } from 'node:crypto';
+const S = process.argv[2] || 'http://127.0.0.1:8787', al = n => randomBytes(n).toString('base64url');
+let mal = 0; const mira = (n, si, mas = '') => { console.log(si ? 'bien' : 'MAL ', n, mas); if (!si) mal++; };
+const pide = async (metodo, ruta, id, { llave, cuerpo, cab = {} } = {}) => { const r = await fetch(S + ruta, { method: metodo, headers: { 'Zarpa-Cuenta': id, ...(llave && { Authorization: 'Bearer ' + llave }), ...cab }, body: cuerpo === undefined ? undefined : typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo) }); const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch { } return { c: r.status, ...j }; };
+const id = al(32), clave = al(32); let r;
+r = await pide('POST', '/cuenta', id, { cuerpo: { clave } }); mira('crear', r.c === 200 && r.llave && r.version === 0); const A = r.llave;
+mira('no se crea dos veces', (await pide('POST', '/cuenta', id, { cuerpo: { clave: al(32) } })).c === 409);
+r = await pide('POST', '/entrar', id, { cuerpo: { clave } }); mira('entrar en otro equipo', r.c === 200 && r.llave !== A); const B = r.llave;
+const x = await pide('POST', '/entrar', id, { cuerpo: { clave: al(32) } }), y = await pide('POST', '/entrar', al(32), { cuerpo: { clave: al(32) } });
+mira('contraseña mala y cuenta que no existe responden igual', x.c === 403 && y.c === 403 && x.error === y.error);
+mira('sin llave no se lee', (await pide('GET', '/datos', id)).c === 401 && (await pide('GET', '/datos', id, { llave: al(32) })).c === 401);
+mira('la llave no vale en otra cuenta', (await pide('GET', '/datos', al(32), { llave: A })).c === 401);
+mira('vacía al principio', (await pide('GET', '/datos', id, { llave: A })).caja === null);
+r = await pide('PUT', '/datos', id, { llave: A, cuerpo: { version: 0, caja: 'aaaa' } }); mira('guardar', r.c === 200 && r.version === 1);
+r = await pide('PUT', '/datos', id, { llave: B, cuerpo: { version: 0, caja: 'bbbb' } }); mira('no pisa lo de otro equipo', r.c === 409 && r.version === 1);
+r = await pide('GET', '/datos', id, { llave: B }); mira('leer desde el otro', r.caja === 'aaaa' && r.version === 1);
+mira('si no hay cambios no se baja nada', (await pide('GET', '/datos', id, { llave: B, cab: { 'If-None-Match': '"1"' } })).c === 304);
+const dos = await Promise.all([A, B].map(l => pide('PUT', '/datos', id, { llave: l, cuerpo: { version: 1, caja: 'cccc' } }))); mira('dos a la vez: solo entra uno', dos.map(d => d.c).sort().join() === '200,409');
+mira('demasiado grande', (await pide('PUT', '/datos', id, { llave: A, cuerpo: { version: 2, caja: 'a'.repeat(1_100_000) } })).c === 413);
+mira('formatos raros', (await pide('PUT', '/datos', id, { llave: A, cuerpo: '{' })).c === 400 && (await pide('PUT', '/datos', id, { llave: A, cuerpo: { version: 2, caja: '<b>' } })).c === 400 && (await pide('PUT', '/datos', id, { llave: A, cuerpo: 'null' })).c === 400 && (await pide('GET', '/datos', '../x', { llave: A })).c === 404);
+await pide('POST', '/salir', id, { llave: B, cuerpo: {} }); mira('salir de un equipo', (await pide('GET', '/datos', id, { llave: B })).c === 401 && (await pide('GET', '/datos', id, { llave: A })).c === 200);
+for (let i = 0; i < 9; i++) await pide('POST', '/entrar', id, { cuerpo: { clave: al(32) } });
+r = await pide('POST', '/entrar', id, { cuerpo: { clave } }); mira('tras diez fallos, espera', r.c === 429); mira('pero lo ya abierto sigue', (await pide('GET', '/datos', id, { llave: A })).c === 200);
+mira('borrar la cuenta', (await pide('DELETE', '/cuenta', id, { llave: A })).c === 200 && (await pide('GET', '/datos', id, { llave: A })).c === 401);
+for (let i = 0; i < 12; i++) r = await pide('POST', '/entrar', al(32), { cuerpo: { clave } }); mira('freno por dirección', r.c === 429);
+console.log(mal ? mal + ' MAL' : 'TODO BIEN'); process.exit(mal ? 1 : 0);

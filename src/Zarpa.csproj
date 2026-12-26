@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Zarpa</AssemblyName>
     <RootNamespace>Zarpa</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>zarpa.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -22,6 +22,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <EmbeddedResource Include="..\servidor\direccion.txt" LogicalName="cuentas.txt" />
     <EmbeddedResource Include="ui\*.html" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="ui\*.js;ui\*.css" LogicalName="%(Filename)%(Extension)" />
     <Resource Include="zarpa.ico" />
