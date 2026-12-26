@@ -437,6 +437,7 @@ public partial class MainWindow : Window
         c.WebMessageReceived += (_, e) =>
         {
             if (e.Source.StartsWith(Internal)) OnInternalMessage(t, c, e.WebMessageAsJson);
+
             else if (e.WebMessageAsJson is { Length: < 5000 } text && text.StartsWith("{\"t\":\"clave\"")) { using var d = JsonDocument.Parse(text); OnKeyMessage(t, c, e.Source, d.RootElement); }
             else if (t == _cur && !_adding && Extensions.StoreId(e.Source) is { } id) Dispatcher.BeginInvoke(async () => await AddFromStoreAsync(id));
         };
@@ -522,7 +523,7 @@ public partial class MainWindow : Window
             // Si la cerraron entretanto, el motor ya no puede atender la petición (tocarla cierra el programa): la nueva va por su cuenta.
             var alive = t.View?.CoreWebView2 == c;
             if (n.View?.CoreWebView2 is not { } core) { if (alive) d.Complete(); return; }
-            if (alive) { e.NewWindow = core; d.Complete(); } // conserva window.opener: lo necesitan los inicios de sesión emergentes
+            if (alive) { DressPopup(n, core); e.NewWindow = core; d.Complete(); } // conserva window.opener: lo necesitan los inicios de sesión emergentes
             else core.Navigate(n.Url);
             if (!background) await SelectAsync(n);
         };
@@ -798,12 +799,28 @@ public partial class MainWindow : Window
     static readonly string NightJs = Asset("noche.js") + "\n" + Asset("tienda.js");
     static string Asset(string name) => new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream(name)!).ReadToEnd();
 
+    string NightSource() => NightJs.Replace("/*LUZ*/0", _glow.ToString(System.Globalization.CultureInfo.InvariantCulture)).Replace("/*NEGRO*/#000", Themes.Hex(WebBack));
+
+    /// Una ventana que abre una web hacia sí misma empieza en blanco y pasa a la página sin que el motor repita los guiones: se le ponen a mano.
+    void DressPopup(Tab t, CoreWebView2 c)
+    {
+        void Once(object? _, CoreWebView2DOMContentLoadedEventArgs e)
+        {
+            if (!c.Source.StartsWith("http")) return;
+            c.DOMContentLoaded -= Once;
+            _ = c.ExecuteScriptAsync(OwnPopup + NightSource() + "\n})()");
+            _ = ListenPopupAsync(t, c, c.Source);
+        }
+        c.DOMContentLoaded += Once;
+    }
+    const string OwnPopup = "(()=>{try{if(!opener||opener.location.origin!==location.origin)return}catch{return}\n";
+
     async Task SetNightScriptAsync(Tab t)
     {
         if (t.View?.CoreWebView2 is not { } c) return;
         if (_glow < 0) _glow = GlowNow();
         var old = t.NightScript;
-        t.NightScript = await c.AddScriptToExecuteOnDocumentCreatedAsync(NightJs.Replace("/*LUZ*/0", _glow.ToString(System.Globalization.CultureInfo.InvariantCulture)).Replace("/*NEGRO*/#000", Themes.Hex(WebBack)));
+        t.NightScript = await c.AddScriptToExecuteOnDocumentCreatedAsync(NightSource());
         if (old != null) c.RemoveScriptToExecuteOnDocumentCreated(old);
     }
 

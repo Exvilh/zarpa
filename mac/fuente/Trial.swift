@@ -109,6 +109,9 @@ import WebKit
         _ = await js(login, "location.href='/spa';0"); await loaded(login, 8); await press("input"); await choose("ana"); await press("#b"); check("una web tipo React se entera", (await js(login, "window.react") as? String)?.contains(String(made.suffix(20))) == true)
         _ = await js(login, "location.href='/marco';0"); await loaded(login, 8); await click(b.views.frame.minX + 200, b.views.frame.minY + 250); check("dentro de un marco, no", rows().isEmpty)
         _ = await js(login, "location.href='/tarjeta';0"); await loaded(login, 8); await press("[name=cvv]"); check("en una tarjeta, no", rows().isEmpty)
+        _ = await js(login, "location.href='/abre';0"); await loaded(login, 8); b.hideInfo(); await press("button"); await wait(6) { b.cur !== login }
+        if let pop = b.cur, pop !== login { await loaded(pop, 8); _ = await js(pop, "(()=>{const i=document.querySelectorAll('input');i[0].value='ventanita';i[1].value='abcabc';document.querySelector('form').requestSubmit()})();0"); await wait(5) { b.notice.contains("ventanita") } }
+        check("una ventanita de acceso que se cierra sola", b.notice.hasPrefix("¿Guardar la contraseña de ventanita") && b.cur === login, b.notice); b.hideInfo()
         let csv = await Keys.bring("name,url,username,password,note\r\nuno,https://www.uno.com/login,ana,\"a,b\"\"c\",\"dos\nlineas\"\r\nand,android://k@com.x/,ana,z,\r\ndos,https://dos.com/,,solo,\r\n")
         check("trae las de Chrome", csv?.read == 2 && csv?.new == 2 && Keys.find("https://uno.com", "ana")?.Pass == "a,b\"c" && Keys.matching("https://m.uno.com").isEmpty, "\(String(describing: csv))")
         let whole = Keys.export(), again = await Keys.bring(whole); check("lo que lleva se puede traer", again?.read == 3 && again?.new == 0)

@@ -16,6 +16,7 @@ Navegador ligero para **Windows** y **Mac**: bloqueador propio, webs oscuras de 
 - **Privacidad.** Bloquea cookies de terceros, disfraza los rasgos del equipo y limpia los enlaces. En Windows, además, cifra el DNS (Cloudflare con filtro de webs maliciosas, o Quad9) y corta la telemetría del motor.
 - **Poca memoria.** Con 8 GB o menos se enciende solo un modo de ahorro: duerme las pestañas al minuto, o a los 15 segundos si hay más de cuatro, y descarga las olvidadas, salvo que tengan texto a medio escribir.
 - **DRM.** Widevine y PlayReady en Windows, este último también por hardware (SL3000) si el equipo lo admite. FairPlay en Mac.
+- **Contraseñas.** Pregunta si las guarda al iniciar sesión, las rellena cuando pulsas el campo e inventa una segura al crear una cuenta. Se guardan cifradas en tu equipo. Puedes traerlas de Chrome, Edge, Firefox o Safari y llevártelas cuando quieras.
 - **Cuenta para sincronizar** (opcional). Ajustes, favoritos y webs del inicio, iguales en todos tus equipos con Windows o Mac. Se cifran antes de salir, y el servidor no puede leerlos. No pide correo. El historial, las contraseñas de las webs y las pestañas no se envían.
 - **Se actualiza con un botón.** *Ajustes → Actualizar* baja la última versión de este repositorio, comprueba su huella y la instala. Las versiones de Windows y Mac se publican a la vez.
 
@@ -48,6 +49,7 @@ La versión de Mac usa el motor de Safari, y eso cambia algunas cosas:
 | Bloqueador, modo oscuro, temas, inicio y widgets | sí | sí |
 | Extensiones de la Chrome Web Store | sí | no |
 | DRM | Widevine y PlayReady | FairPlay, el de Safari |
+| Ver las contraseñas guardadas | pide Windows Hello, si está configurado | pide la huella o la contraseña del Mac |
 | DNS cifrado dentro del navegador | sí | no, usa el del sistema |
 
 ## Medidas
@@ -74,6 +76,10 @@ El modo de ahorro se probó haciendo creer al navegador que había 4 GB (`--memo
 - Para volver atrás al instante, las dos últimas páginas se guardan en memoria hasta tres minutos.
 - **La versión de Mac se prueba en los Mac de GitHub**, no en uno de casa. Allí navega, bloquea, oscurece, reproduce vídeo y descarga. YouTube no deja reproducir desde esos servidores, así que los anuncios de sus vídeos no se han podido comprobar en Mac.
 - La primera vez en Mac, el bloqueador tarda unos segundos en estar listo. Mientras tanto se puede navegar, pero algún anuncio aparecerá.
+- **Las contraseñas de las webs no se sincronizan.** Para pasarlas de un equipo a otro, expórtalas e impórtalas. El archivo exportado no va cifrado: bórralo después.
+- **Si no tienes Windows Hello**, cualquiera que use tu sesión de Windows abierta puede ver las contraseñas en Ajustes.
+- **En el Mac, tras cada actualización,** macOS pregunta si Zarpa puede usar el Llavero. Pulsa *Permitir siempre*. Ocurre porque la aplicación no lleva firma de Apple.
+- **Los formularios metidos dentro de otra web** (en un marco, como el del ID de Apple) no se rellenan solos.
 - **Si olvidas la contraseña de la cuenta, no se puede recuperar.** Tampoco lo guardado en el servidor, porque nadie más tiene la clave. Lo que hay en tus equipos no se pierde.
 - No todas las extensiones funcionan: el motor admite solo parte de lo que ofrece Chrome, y solo Manifest V3.
 - Netflix, Disney+ y similares no se han probado con una cuenta. Sí los sistemas de DRM que usan, con vídeos de prueba.

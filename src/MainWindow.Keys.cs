@@ -48,6 +48,26 @@ public partial class MainWindow
         }
     }
 
+    /// En esa primera página el motor pierde los mensajes de la web, así que se le van preguntando: cada respuesta espera a que haya algo que contar.
+    async Task ListenPopupAsync(Tab t, CoreWebView2 c, string source)
+    {
+        var js = OwnPopup + "const cola=[];let avisa=()=>{};\n" + KeysSource.Replace("/*ENVIA*/null", "m=>{cola.push(m);avisa()}") + ";\nreturn async()=>{if(!cola.length)await new Promise(r=>avisa=r);return JSON.stringify(cola.splice(0))}})()";
+        try
+        {
+            using var f = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = js })));
+            if (!f.RootElement.GetProperty("result").TryGetProperty("objectId", out var id)) return;
+            var next = JsonSerializer.Serialize(new { objectId = id.GetString(), functionDeclaration = "function(){return this()}", awaitPromise = true, returnByValue = true });
+            while (t.View?.CoreWebView2 == c)
+            {
+                using var r = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Runtime.callFunctionOn", next));
+                if (!r.RootElement.GetProperty("result").TryGetProperty("value", out var v) || v.GetString() is not { Length: < 20000 } text) return;
+                using var all = JsonDocument.Parse(text);
+                foreach (var m in all.RootElement.EnumerateArray()) OnKeyMessage(t, c, source, m);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException or JsonException) { } // ha pasado a otra página, donde ya funciona lo normal, o se ha cerrado
+    }
+
     void ShowKeys(Tab t, string site, string kind, Rect r)
     {
         _keyOut.Stop();

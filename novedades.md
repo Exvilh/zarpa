@@ -1,10 +1,12 @@
-**Tu Zarpa, igual en todos tus equipos.**
+**Zarpa recuerda tus contraseñas.**
 
-- **Cuenta para sincronizar** entre Windows y Mac, en *Ajustes → Cuenta*: ajustes, colores, favoritos y las webs del inicio.
-- **Cifrado de principio a fin.** Todo se cifra en tu equipo y el servidor no puede leerlo. Solo hacen falta un nombre y una contraseña, sin correo.
-- El historial, las contraseñas de las webs y las pestañas no se envían.
-- **Apunta la contraseña:** si la olvidas, nadie puede recuperarla.
-- Es opcional. Sin cuenta, Zarpa no se conecta a ese servidor.
+- **Guardar:** al iniciar sesión, Zarpa pregunta si guarda la contraseña.
+- **Rellenar:** pulsa el campo y elige tu cuenta. También con *Ctrl+Mayús+L* (*⌘⇧L* en Mac).
+- **Inventar:** al crear una cuenta o cambiar la contraseña, puede poner una segura y recordarla.
+- **Ajustes → Contraseñas:** búscalas, míralas, cópialas o bórralas. Se importan de Chrome, Edge, Firefox y Safari.
+- **Cifradas y en tu equipo.** No se envían a ningún sitio, tampoco a la cuenta de Zarpa. Las webs solo reciben la que eliges.
+- **En Mac**, la primera vez tras actualizar, macOS preguntará por el Llavero: pulsa *Permitir siempre*.
+- Arreglado: el modo oscuro no se aplicaba del todo en las ventanas pequeñas que abren algunas webs.
 
 ### Instalar
 
