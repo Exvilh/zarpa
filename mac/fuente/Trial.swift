@@ -73,7 +73,7 @@ import WebKit
         await click(140, 22); check("clic en la primera pestaña", b.cur === b.tabs.first)
         let c0 = b.tabs.count, w0 = min(220, (b.window.frame.width - 86 - 44) / CGFloat(c0)); await click(80 + w0 * CGFloat(c0) + 19, 22); check("clic en el más", b.tabs.count == c0 + 1)
         await click(80 + min(220, (b.window.frame.width - 86 - 44) / CGFloat(c0 + 1)) * 2 - 18, 22); check("clic en la equis", b.tabs.count == c0)
-        b.go("https://www.w3schools.com/html/mov_bbb.mp4"); let v = b.cur!; await loaded(v); check("un vídeo suelto lleva su nombre", v.title == "mov_bbb.mp4", v.title); await wait(3); _ = await js(v, "document.querySelector('video')?.play();0"); await wait(2)
+        b.go("https://www.w3schools.com/html/mov_bbb.mp4"); let v = b.cur!; await loaded(v); await wait(5) { v.title == "mov_bbb.mp4" }; check("un vídeo suelto lleva su nombre", v.title == "mov_bbb.mp4", v.title); await wait(1); _ = await js(v, "document.querySelector('video')?.play();0"); await wait(2)
         check("reproduce vídeo", (await js(v, "document.querySelector('video')?.currentTime") as? Double ?? 0) > 0.5)
         print("   DRM:", await asyncJs(web, "return await navigator.requestMediaKeySystemAccess('com.apple.fps',[{initDataTypes:['skd','sinf'],videoCapabilities:[{contentType:'video/mp4; codecs=\"avc1.42E01E\"'}]}]).then(a=>a.keySystem,e=>String(e))") ?? "?")
         let p0 = b.tabs.count; _ = await js(web, "setTimeout(()=>window.open('https://example.org/'),2500);0"); await wait(3.5); check("no se abren ventanas solas", b.tabs.count == p0)

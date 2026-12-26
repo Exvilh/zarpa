@@ -261,11 +261,17 @@ import WebKit
         let h = (r.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         return !r.canShowMIMEType || h.lowercased().hasPrefix("attachment") ? .download : .allow
     }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        guard let t = tab(w), let u = w.url, u.scheme?.hasPrefix("http") == true else { return }
+        // Un vídeo o una imagen sueltos no traen título ni avisan de que han terminado: llevan el nombre del archivo.
+        Task { try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard w.url == u, (w.title ?? "").isEmpty else { return }
+            t.title = u.lastPathComponent.count > 1 ? u.lastPathComponent : u.host ?? u.absoluteString; strip.refresh(t); if t === cur { window.title = t.title } }
+    }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         guard let t = tab(w), let u = w.url, u.scheme?.hasPrefix("http") == true else { return }
         t.fresh = false
         let h = u.host ?? ""
-        if (w.title ?? "").isEmpty { t.title = u.lastPathComponent.count > 1 ? u.lastPathComponent : h; strip.refresh(t); if t === cur { window.title = t.title } } // un vídeo o una imagen sueltos no traen título
         Store.visit(u.absoluteString, w.title ?? "", arriving: h != t.host); if h != t.host { t.icon = nil }; t.host = h
         Task {
             t.icon = await Apps.tabIcon(w); strip.refresh(t)
