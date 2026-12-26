@@ -501,7 +501,13 @@ import WebKit
     func tellStart() { tell(Pages.start, Pages.startData) }
     private func tellSettings() {
         let s = Store.s, f = DateFormatter(); f.locale = Locale(identifier: "es"); f.dateFormat = "d 'de' MMMM 'de' yyyy"
-        let c: Any = !Account.ready ? NSNull() : ["user": Account.user as Any? ?? NSNull(), "texto": accountText.isEmpty ? Account.problem : accountText, "mal": !accountText.isEmpty, "ocupado": accountBusy, "hace": Account.lastSync.map { Int(-$0.timeIntervalSinceNow / 60) } ?? -1] as [String: Any]
+        var c: Any = NSNull()
+        if Account.ready {
+            var x: [String: Any] = ["texto": accountText.isEmpty ? Account.problem : accountText, "mal": !accountText.isEmpty, "ocupado": accountBusy, "hace": -1]
+            if let u = Account.user { x["user"] = u }
+            if let l = Account.lastSync { x["hace"] = Int(-l.timeIntervalSinceNow / 60) }
+            c = x
+        }
         tell(Pages.settings, ["Cuenta": c, "Mac": true, "SafeBrowsing": s.SafeBrowsing, "HidePrint": s.HidePrint, "ClearOnExit": s.ClearOnExit, "ThemeDaily": s.ThemeDaily, "UpdateNotice": s.UpdateNotice, "Motion": s.Motion, "ShowClock": s.ShowClock, "ShowApps": s.ShowApps, "ShowUsed": s.ShowUsed, "DarkOn": s.DarkOn, "GlowByHour": s.GlowByHour, "AdsBlocked": s.AdsBlocked, "SaveMemory": Memory.saving,
             "DarkOff": s.DarkOff, "AdsAllowed": s.AdsAllowed, "Glow": s.Glow, "Hidden": s.AppsHidden.count, "Tone": Themes.tone.id, "Tones": Themes.toneNames.map { ["Id": $0.id, "Name": $0.name, "Css": Themes.preview($0)] },
             "Theme": Themes.current.id, "Color": Themes.current.a, "Themes": Themes.all.map { ["Id": $0.id, "Name": $0.name, "A": $0.a, "B": $0.b] }, "Wall": Wallpaper.data, "Walls": Wallpaper.all.map { ["Id": $0.0, "Name": $0.1] },

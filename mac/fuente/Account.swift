@@ -139,7 +139,13 @@ typealias Things = [String: Thing]
     /// Lo que solo entiende otra versión de Zarpa se conserva como está.
     private static func known(_ k: String) -> Bool { ["fav:", "web:", "oculta:", "claro:", "anuncios:"].contains { k.hasPrefix($0) } }
     /// Gana lo último que se cambió, cosa por cosa.
-    static func merge(_ a: Things, _ b: Things) -> Things { a.merging(b) { x, y in y.t > x.t || y.t == x.t && (x.d ?? "").utf16.lexicographicallyPrecedes((y.d ?? "").utf16) ? y : x } }
+    static func merge(_ a: Things, _ b: Things) -> Things {
+        a.merging(b) { (x: Thing, y: Thing) -> Thing in
+            if x.t != y.t { return y.t > x.t ? y : x }
+            let p: String = x.d ?? "", q: String = y.d ?? ""
+            return p.utf16.lexicographicallyPrecedes(q.utf16) ? y : x
+        }
+    }
     private static var now: Int { Int(Date().timeIntervalSince1970 * 1000) }
 
     /// Tras un cambio: a los pocos segundos, sincroniza si de verdad hay algo nuevo.
@@ -167,18 +173,25 @@ typealias Things = [String: Thing]
                 var (code, a) = try await ask("GET", "/datos", i, c.token, nil, seen: c.version)
                 if code == 401 { s = nil; save(); problem = "Este equipo ha dejado de estar conectado a la cuenta. Vuelve a entrar."; return }
                 guard code == 200 || code == 304 else { problem = "El servidor no responde bien. Se volverá a intentar."; return }
-                let there: Things? = code == 304 ? nil : try a?.caja.map { try JSONDecoder().decode(Box.self, from: open(c.key, i, $0)).cosas } ?? [:]
-                let first = c.version < 0, here = current(), time = now
-                var mine = note(c.doc, here, first: first && !(there ?? [:]).isEmpty, time)
+                var there: Things? // nada: no ha cambiado desde la última vez
+                if code == 200 {
+                    if let box = a?.caja { there = try JSONDecoder().decode(Box.self, from: try open(c.key, i, box)).cosas } else { there = [:] }
+                }
+                let first: Bool = c.version < 0, empty: Bool = there?.isEmpty ?? true, here = current(), time = now
+                var mine: Things = note(c.doc, here, first: first && !empty, time)
                 // Lo que se quitó hace tiempo en otro equipo no borra lo que este trae al entrar.
                 if first, let there { for (k, v) in there where v.d == nil { if let d = here[k] { mine[k] = Thing(t: max(time, v.t + 1), d: d) } } }
-                var all = there.map { merge(mine, $0) } ?? mine
-                all = all.filter { $0.value.d != nil || $0.value.t > time - 180 * 86_400_000 }
-                let version = code == 200 ? a?.version ?? 0 : c.version, dirty = there.map { all != $0 } ?? (c.dirty || all != c.doc)
+                var all: Things = mine
+                if let there { all = merge(mine, there) }
+                let old = time - 180 * 86_400_000
+                for (k, v) in all where v.d == nil && v.t < old { all[k] = nil }
+                var version = c.version, dirty = c.dirty || all != c.doc
+                if let there { version = a?.version ?? 0; dirty = all != there }
                 if all != mine { apply(all); all = note(all, current(), first: false, time); arrived() }
                 c.doc = all; c.version = version; c.dirty = dirty; s = c; save()
                 if dirty {
-                    (code, a) = try await ask("PUT", "/datos", i, c.token, ["version": version, "caja": try seal(c.key, i, JSONEncoder().encode(Box(cosas: all)))])
+                    let box: String = try seal(c.key, i, try JSONEncoder().encode(Box(cosas: all)))
+                    (code, a) = try await ask("PUT", "/datos", i, c.token, ["version": version, "caja": box])
                     if code == 409 { continue } // otro equipo ha guardado entre medias: se mezcla otra vez
                     if code == 413 { problem = "Hay demasiados favoritos para sincronizarlos."; return }
                     guard code == 200 else { problem = "El servidor no responde bien. Se volverá a intentar."; return }
