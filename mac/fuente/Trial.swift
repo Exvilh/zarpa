@@ -25,7 +25,7 @@ import WebKit
             return s / max(1, n)
         }
         print("macOS", ProcessInfo.processInfo.operatingSystemVersionString, Browser.agent)
-        let t0 = Date(); await Shield.whenReady()
+        let t0 = Date(); await Shield.whenReady(); check("se puede navegar enseguida", t0.timeIntervalSinceNow > -3, String(format: "%.1f s", -t0.timeIntervalSinceNow)); await wait(75) { Shield.lists.count == 4 }
         check("listas compiladas", Shield.lists.count == 4, "\(Shield.lists.count) en \(Int(-t0.timeIntervalSinceNow)) s")
 
         // Páginas propias

@@ -28,31 +28,36 @@ import WebKit
     }
 
     /// Carga las listas más nuevas: las que trae el programa o las que se bajaron después.
-    /// Compilarlas lleva un rato la primera vez; luego WebKit las recuerda.
+    /// Compilarlas lleva un rato la primera vez; luego WebKit las recuerda. Mientras, las webs se abren igual,
+    /// con las listas anteriores si las hay, y `swapped` avisa cuando están las nuevas.
     static func load(first: @escaping () -> Void = {}) async {
         let dir = stamp(own) > stamp(bundled) ? own : bundled
         let when = stamp(dir), tag = "zarpa-\(Int(when.timeIntervalSince1970))-"
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
         let store = WKContentRuleListStore.default()!
-        var got: [WKContentRuleList] = [], told = false
-        for f in files {
-            if let l = try? await store.contentRuleList(forIdentifier: tag + f) { got.append(l); continue }
-            if !told { told = true; first() }
-            guard let text = try? await Task.detached(operation: { try String(contentsOf: dir.appendingPathComponent(f), encoding: .utf8) }).value else { continue }
-            do { if let l = try await store.compileContentRuleList(forIdentifier: tag + f, encodedContentRuleList: text) { got.append(l) } }
-            catch { NSLog("zarpa: %@ no compila: %@", f, "\(error)") }
-        }
         for n in ["trampas.js", "cosmetica.js", "lento.js", "emergentes.txt"] { texts[n] = (try? String(contentsOf: dir.appendingPathComponent(n), encoding: .utf8)) ?? "" }
         let p = ((try? String(contentsOf: dir.appendingPathComponent("parametros.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
         params = Set(p.filter { !$0.hasPrefix("@") }); paramsOff = p.filter { $0.hasPrefix("@") }.map { String($0.dropFirst()) }
-        (lists, date, pops) = (got, when, nil)
-        ready = true
-        for w in waiting { w.resume() }
-        waiting = []
-        if told, let old = await store.availableIdentifiers() { for i in old where i.hasPrefix("zarpa-") && !i.hasPrefix(tag) { try? await store.removeContentRuleList(forIdentifier: i) } }
-    }
+        (date, pops) = (when, nil)
 
-    /// Ninguna web se abre sin el escudo.
+        let there = (await store.availableIdentifiers() ?? []).filter { $0.hasPrefix("zarpa-") }, missing = files.filter { !there.contains(tag + $0) }
+        func get(_ ids: [String]) async -> [WKContentRuleList] { var o: [WKContentRuleList] = []; for i in ids { if let l = try? await store.contentRuleList(forIdentifier: i) { o.append(l) } }; return o }
+        if missing.isEmpty { lists = await get(files.map { tag + $0 }); open(); return }
+        if lists.isEmpty { lists = await get(there) }
+        open(); first()
+        for f in missing {
+            guard let text = try? await Task.detached(operation: { try String(contentsOf: dir.appendingPathComponent(f), encoding: .utf8) }).value else { continue }
+            do { _ = try await store.compileContentRuleList(forIdentifier: tag + f, encodedContentRuleList: text) } catch { NSLog("zarpa: %@ no compila: %@", f, "\(error)") }
+        }
+        let new = await get(files.map { tag + $0 })
+        guard !new.isEmpty else { return }
+        lists = new; swapped()
+        for i in there where !i.hasPrefix(tag) { try? await store.removeContentRuleList(forIdentifier: i) }
+    }
+    static var swapped: () -> Void = {}
+    private static func open() { ready = true; for w in waiting { w.resume() }; waiting = [] }
+
+    /// Espera a que el escudo sepa con qué cuenta: menos de un segundo.
     static func whenReady() async { if !ready { await withCheckedContinuation { waiting.append($0) } } }
 
     /// Baja las listas y las traduce, con el mismo compilador que en Windows.

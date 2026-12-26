@@ -37,7 +37,8 @@ import WebKit
         if first != nil || tabs.isEmpty { tabs.append(Tab(first ?? Pages.start)) }
         select(first != nil ? tabs.last! : tabs[min(max(0, Store.s.SessionIndex), tabs.count - 1)])
         window.makeKeyAndOrderFront(nil)
-        Task { await Shield.load { [weak self] in self?.say("Preparando el bloqueador. Solo pasa la primera vez y tras renovar las listas…") }; if infoText.stringValue.hasPrefix("Preparando") { hideInfo() } }
+        Shield.swapped = { [weak self] in guard let s = self else { return }; for t in s.tabs { t.equipped = ""; if let u = t.web?.url, u.scheme != "zarpa" { s.equip(t, u) } } }
+        Task { await Shield.load { [weak self] in self?.say("Preparando el bloqueador: tardará unos segundos en quitar todos los anuncios. Solo pasa la primera vez.") }; if infoText.stringValue.hasPrefix("Preparando") { hideInfo() } }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in self?.minute() } }
         timer?.tolerance = 10
         Account.changed = { [weak self] in self?.tellSettings() }
@@ -127,7 +128,7 @@ import WebKit
         guard Date() > nextLists, !Options.testing else { return }
         nextLists = Date().addingTimeInterval(3600)
         Task {
-            if Shield.date.timeIntervalSinceNow < -4 * 86400 { try? await Shield.update(); for t in tabs { t.equipped = "" } }
+            if Shield.date.timeIntervalSinceNow < -4 * 86400 { try? await Shield.update() }
             if Store.s.UpdateNotice, Store.s.UpdateChecked.timeIntervalSinceNow < -86400, let r = try? await Updater.check() { say("Ha salido Zarpa \(r.version).", "Actualizar") { [weak self] in self?.open(Pages.settings + "?actualiza") } ; Store.s.UpdateChecked = Date() }
         }
     }
@@ -471,7 +472,7 @@ import WebKit
             w.evaluateJavaScript("document.dispatchEvent(new CustomEvent('zarpa',{detail:\(d)}));0", in: nil, in: Shield.world)
         }
     }
-    func updateLists() { say("Bajando las listas de anuncios y rastreadores…"); Task { do { try await Shield.update(); for t in tabs { t.equipped = "" }; say("Listas al día."); tellSettings() } catch { say("No se pudo actualizar: \(error.localizedDescription).") } } }
+    func updateLists() { say("Bajando las listas de anuncios y rastreadores…"); Task { do { try await Shield.update(); say("Listas al día."); tellSettings() } catch { say("No se pudo actualizar: \(error.localizedDescription).") } } }
     func clear(ask: Bool) async {
         if ask {
             let a = NSAlert(); a.messageText = "Borrar datos de navegación"; a.informativeText = "Se borrarán el historial, las cookies y la caché. Se cerrará tu sesión en todas las webs. No se puede deshacer.\n\nLos favoritos se mantienen."; a.addButton(withTitle: "Borrar"); a.addButton(withTitle: "Cancelar")

@@ -1,30 +1,38 @@
+# Compila Zarpa para Mac y la usa de verdad: navega, bloquea, descarga, sincroniza y saca capturas.
 name: Mac
 on:
   push:
-    paths: [mac/**, src/ui/**, src/escudo/**, src/Filters.cs, .github/workflows/mac.yml]
-  workflow_dispatch:
+    branches: ['**']
+    paths: [mac/**, servidor/**, src/ui/**, src/escudo/**, src/Filters.cs, .github/workflows/mac.yml]
+  workflow_call:
 permissions:
   contents: read
 jobs:
   compila:
-    strategy:
-      fail-fast: false
-      matrix: { mac: [macos-26-intel, macos-15] }
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 20
+    runs-on: macos-26-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: bash mac/compila.sh
-      - name: Usarla y comprobarla
-        timeout-minutes: 7
-        run: |
-          mkdir -p pru datos; (cd servidor && npm install --no-audit --no-fund --ignore-scripts >/dev/null && WRANGLER_SEND_METRICS=false npx wrangler dev --ip 127.0.0.1 --port 8787 >/tmp/servidor.log 2>&1) &
-          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
-          perl -e 'alarm 390; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" --cuentas=http://127.0.0.1:8787 2>&1 | tee pru/resultado.txt | grep -v "^20"; exit ${PIPESTATUS[0]}
+      - run: bash mac/prueba.sh mac/sal/Zarpa.app
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "prueba-${{ matrix.mac }}", path: pru }
+        with: { name: prueba-intel, path: pru }
       - uses: actions/upload-artifact@v4
-        with: { name: "Zarpa-${{ matrix.mac }}", path: mac/sal/Zarpa-mac.zip }
+        with: { name: mac, path: mac/sal/Zarpa-mac.zip, if-no-files-found: error }
+  # El mismo programa en un Mac con chip Apple. Al publicar no se espera por él: suelen estar ocupados.
+  apple:
+    if: github.ref_type != 'tag'
+    needs: compila
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v5
+        with: { name: mac }
+      - run: ditto -x -k Zarpa-mac.zip . && bash mac/prueba.sh Zarpa.app
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: prueba-apple, path: pru }
