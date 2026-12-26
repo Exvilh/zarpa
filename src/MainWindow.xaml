@@ -1,6 +1,6 @@
-<Window x:Class="Candil.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:Candil"
-        Title="Candil" Icon="candil.ico" Background="{StaticResource Bg}" Foreground="{StaticResource Ink}"
+<Window x:Class="Zarpa.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:Zarpa"
+        Title="Zarpa" Icon="zarpa.ico" Background="{DynamicResource Bg}" Foreground="{DynamicResource Ink}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" MinWidth="560" MinHeight="380"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
   <Window.Resources>
@@ -16,23 +16,23 @@
                   Click="TabMute_Click" AutomationProperties.Name="Silenciar pestaña" Focusable="False"
                   Visibility="{Binding Audible, Converter={StaticResource Vis}}"/>
           <Grid Width="16" Height="16" Margin="0,0,8,0">
-            <TextBlock x:Name="globe" Text="&#xE774;" FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="globe" Text="&#xE774;" FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
             <Image x:Name="ico" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
           </Grid>
-          <TextBlock x:Name="t" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource Dim}"/>
+          <TextBlock x:Name="t" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Dim}"/>
         </DockPanel>
       </Border>
       <DataTemplate.Triggers>
-        <Trigger SourceName="b" Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#120D08"/></Trigger>
+        <Trigger SourceName="b" Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
         <DataTrigger Binding="{Binding Selected}" Value="True">
-          <Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/>
-          <Setter TargetName="t" Property="Foreground" Value="{StaticResource Ink}"/>
+          <Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/>
+          <Setter TargetName="t" Property="Foreground" Value="{DynamicResource Ink}"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding Muted}" Value="True">
           <Setter TargetName="snd" Property="Content" Value="&#xE74F;"/><Setter TargetName="snd" Property="Visibility" Value="Visible"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding Loading}" Value="True">
-          <Setter TargetName="globe" Property="Text" Value="&#xE895;"/><Setter TargetName="globe" Property="Foreground" Value="{StaticResource Amber}"/>
+          <Setter TargetName="globe" Property="Text" Value="&#xE895;"/><Setter TargetName="globe" Property="Foreground" Value="{DynamicResource Accent}"/>
           <Setter TargetName="ico" Property="Visibility" Value="Hidden"/>
         </DataTrigger>
         <MultiDataTrigger>
@@ -42,11 +42,11 @@
       </DataTemplate.Triggers>
     </DataTemplate>
     <Style x:Key="PanelBox" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="6"/>
     </Style>
     <Style x:Key="PanelNote" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Dim}"/><Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{DynamicResource Dim}"/><Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="Margin" Value="12,4,12,8"/><Setter Property="FontSize" Value="12"/>
     </Style>
   </Window.Resources>
@@ -70,7 +70,7 @@
       </StackPanel>
     </Grid>
 
-    <DockPanel x:Name="Bar" Grid.Row="1" Background="{StaticResource Raised}" LastChildFill="True">
+    <DockPanel x:Name="Bar" Grid.Row="1" Background="{DynamicResource Raised}" LastChildFill="True">
       <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="6,5">
         <Button x:Name="BackBtn" Style="{StaticResource Icon}" Content="&#xE72B;" Click="Back_Click" ToolTip="Atrás (Alt+←)" AutomationProperties.Name="Atrás"/>
         <Button x:Name="FwdBtn" Style="{StaticResource Icon}" Content="&#xE72A;" Click="Fwd_Click" ToolTip="Adelante (Alt+→)" AutomationProperties.Name="Adelante"/>
@@ -78,17 +78,15 @@
       </StackPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,5">
         <Button x:Name="AdsBtn" Style="{StaticResource Icon}" Content="&#xEA18;" Click="Ads_Click" ToolTip="Bloqueador de anuncios" AutomationProperties.Name="Bloqueador de anuncios"/>
-        <Button x:Name="DarkBtn" Style="{StaticResource Icon}" Click="Dark_Click" ToolTip="Modo oscuro y luz de candil" AutomationProperties.Name="Modo oscuro">
-          <Path Width="12" Height="16" Stretch="Uniform" Fill="{Binding Foreground, ElementName=DarkBtn}" Data="M46,148C50,170 66,180 66,198C66,211 57,218 46,218C35,218 27,210 27,198C27,186 35,181 37,169C42,174 43,179 43,184C48,174 48,160 46,148Z"/>
-        </Button>
+        <Button x:Name="DarkBtn" Style="{StaticResource Icon}" Content="&#xE708;" Click="Dark_Click" ToolTip="Modo oscuro y luz cálida" AutomationProperties.Name="Modo oscuro"></Button>
         <Button x:Name="MenuBtn" Style="{StaticResource Icon}" Content="&#xE712;" Click="Menu_Click" ToolTip="Menú" AutomationProperties.Name="Menú"/>
       </StackPanel>
-      <Border x:Name="AddrBox" Background="{StaticResource Bg}" CornerRadius="8" Margin="0,5" BorderThickness="1" BorderBrush="Transparent">
+      <Border x:Name="AddrBox" Background="{DynamicResource Bg}" CornerRadius="8" Margin="0,5" BorderThickness="1" BorderBrush="Transparent">
         <DockPanel>
           <Button x:Name="StarBtn" DockPanel.Dock="Right" Style="{StaticResource Icon}" Height="28" Content="&#xE734;" Click="Star_Click"
                   ToolTip="Guardar en favoritos (Ctrl+D)" AutomationProperties.Name="Guardar en favoritos"/>
-          <TextBlock x:Name="LockIcon" Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="12,0,8,0"/>
-          <TextBox x:Name="Addr" Background="Transparent" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Amber}" SelectionBrush="{StaticResource Amber}"
+          <TextBlock x:Name="LockIcon" Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="12,0,8,0"/>
+          <TextBox x:Name="Addr" Background="Transparent" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Accent}" SelectionBrush="{DynamicResource Accent}"
                    BorderThickness="0" VerticalContentAlignment="Center" FontSize="14" AutomationProperties.Name="Dirección o búsqueda"
                    GotKeyboardFocus="Addr_Focus" LostKeyboardFocus="Addr_Blur" PreviewMouseLeftButtonDown="Addr_Click" PreviewKeyDown="Addr_Key" TextChanged="Addr_Changed"/>
         </DockPanel>
@@ -100,12 +98,12 @@
       <Border.Background>
         <LinearGradientBrush EndPoint="1,0">
           <LinearGradientBrush.RelativeTransform><TranslateTransform x:Name="WickMove" X="-1"/></LinearGradientBrush.RelativeTransform>
-          <GradientStop Color="#00F0A546" Offset="0.2"/><GradientStop Color="#C9551A" Offset="0.42"/><GradientStop Color="#FFE3A6" Offset="0.6"/><GradientStop Color="#00F0A546" Offset="0.64"/>
+          <GradientStop Color="Transparent" Offset="0.2"/><GradientStop Color="{DynamicResource Accent2Color}" Offset="0.42"/><GradientStop Color="{DynamicResource AccentColor}" Offset="0.6"/><GradientStop Color="Transparent" Offset="0.64"/>
         </LinearGradientBrush>
       </Border.Background>
     </Border>
 
-    <ItemsControl x:Name="FavBar" Grid.Row="2" Background="{StaticResource Raised}" Padding="6,0,6,4">
+    <ItemsControl x:Name="FavBar" Grid.Row="2" Background="{DynamicResource Raised}" Padding="6,0,6,4">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate><DataTemplate>
         <Button Style="{StaticResource Flat}" Height="26" Click="Fav_Click" MouseRightButtonUp="Fav_Remove"
@@ -113,35 +111,35 @@
       </DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Border x:Name="Info" Grid.Row="3" Background="#2E1F0F" Padding="14,4" Visibility="Collapsed">
+    <Border x:Name="Info" Grid.Row="3" Background="{DynamicResource Hover}" Padding="14,4" Visibility="Collapsed">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Height="26" FontSize="9" Content="&#xE8BB;" Click="InfoClose_Click" AutomationProperties.Name="Cerrar aviso"/>
-        <Button x:Name="InfoAct" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="26" Foreground="{StaticResource Amber}" Click="InfoAct_Click"/>
+        <Button x:Name="InfoAct" DockPanel.Dock="Right" Style="{StaticResource Flat}" Height="26" Foreground="{DynamicResource Accent}" Click="InfoAct_Click"/>
         <TextBlock x:Name="InfoText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
     </Border>
 
     <Grid x:Name="Views" Grid.Row="4" Background="Black">
-      <TextBlock x:Name="Boot" Text="Encendiendo el candil…" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15"/>
+      <TextBlock x:Name="Boot" Text="Abriendo Zarpa…" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15"/>
     </Grid>
 
     <Popup x:Name="SuggestPop" PlacementTarget="{Binding ElementName=AddrBox}" Placement="Bottom" AllowsTransparency="True" StaysOpen="True"
            Width="{Binding ActualWidth, ElementName=AddrBox}">
       <Border Style="{StaticResource PanelBox}">
-        <ListBox x:Name="Suggest" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" Focusable="False"
+        <ListBox x:Name="Suggest" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" Focusable="False"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="Suggest_Click">
           <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
               <Border x:Name="b" Background="Transparent" CornerRadius="6" Padding="10,7"><ContentPresenter/></Border>
               <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Hover}"/></Trigger>
-                <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Line}"/></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Line}"/></Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
           </Style></ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate><DataTemplate>
-            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding Url, Mode=OneWay}" Foreground="{StaticResource Dim}"/></TextBlock>
+            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding Url, Mode=OneWay}" Foreground="{DynamicResource Dim}"/></TextBlock>
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
       </Border>
@@ -152,9 +150,9 @@
         <CheckBox x:Name="DarkAll" Style="{StaticResource Switch}" Content="Oscurecer todas las páginas" Checked="DarkAll_Click" Unchecked="DarkAll_Click"/>
         <CheckBox x:Name="DarkSite" Style="{StaticResource Switch}" Checked="DarkSite_Click" Unchecked="DarkSite_Click"/>
         <TextBlock Style="{StaticResource PanelNote}" Text="Si una página se ve mal en oscuro, apágalo solo en ella."/>
-        <Border Height="1" Background="{StaticResource Line}" Margin="8,5"/>
-        <TextBlock Text="Luz de candil" Margin="12,7,12,2"/>
-        <Slider x:Name="GlowBar" Style="{StaticResource GlowSlider}" Maximum="100" SmallChange="5" LargeChange="10" Margin="12,0" ValueChanged="Glow_Changed" AutomationProperties.Name="Luz de candil"/>
+        <Border Height="1" Background="{DynamicResource Line}" Margin="8,5"/>
+        <TextBlock Text="Luz cálida" Margin="12,7,12,2"/>
+        <Slider x:Name="GlowBar" Style="{StaticResource GlowSlider}" Maximum="100" SmallChange="5" LargeChange="10" Margin="12,0" ValueChanged="Glow_Changed" AutomationProperties.Name="Luz cálida"/>
         <CheckBox x:Name="GlowHour" Style="{StaticResource Switch}" Content="Solo al anochecer" Checked="GlowHour_Click" Unchecked="GlowHour_Click"/>
         <TextBlock Style="{StaticResource PanelNote}" Text="Tiñe las webs de un tono cálido. Se aparta sola cuando pones un vídeo."/>
       </StackPanel></Border>
@@ -164,7 +162,7 @@
         <CheckBox x:Name="AdsAll" Style="{StaticResource Switch}" Content="Bloquear anuncios y rastreo" Checked="AdsAll_Click" Unchecked="AdsAll_Click"/>
         <CheckBox x:Name="AdsSite" Style="{StaticResource Switch}" Checked="AdsSite_Click" Unchecked="AdsSite_Click"/>
         <TextBlock Style="{StaticResource PanelNote}" Text="Si una página no carga bien, apágalo solo en ella."/>
-        <Button Style="{StaticResource MenuRow}" Content="Privacidad…" Click="Priv_Click"/>
+        <Button Style="{StaticResource MenuRow}" Content="Más ajustes…" Click="Priv_Click"/>
       </StackPanel></Border>
     </Popup>
     <Popup x:Name="MenuPop" PlacementTarget="{Binding ElementName=MenuBtn}" Placement="Bottom" HorizontalOffset="-250" AllowsTransparency="True" StaysOpen="False">
@@ -172,10 +170,10 @@
         <Button Style="{StaticResource MenuRow}" Content="Historial" Click="History_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Descargas" Click="Downloads_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Extensiones" Click="Ext_Click"/>
-        <Button Style="{StaticResource MenuRow}" Content="Privacidad y memoria" Click="Priv_Click"/>
+        <Button Style="{StaticResource MenuRow}" Content="Ajustes" Click="Priv_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Reabrir pestaña cerrada" Click="Reopen_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Imprimir…" Click="Print_Click"/>
-        <Border Height="1" Background="{StaticResource Line}" Margin="8,5"/>
+        <Border Height="1" Background="{DynamicResource Line}" Margin="8,5"/>
         <Button Style="{StaticResource MenuRow}" Content="Comprobar DRM" Click="Drm_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Actualizar bloqueador" Click="Update_Click"/>
         <Button Style="{StaticResource MenuRow}" Content="Borrar historial, cookies y caché…" Click="Clear_Click"/>

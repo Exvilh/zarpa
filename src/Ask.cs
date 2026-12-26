@@ -4,9 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace Candil;
+namespace Zarpa;
 
-/// Pregunta con los colores de Candil: los avisos de Windows salen en blanco.
+/// Pregunta con los colores de Zarpa: los avisos de Windows salen en blanco.
 public static class Ask
 {
     [DllImport("uxtheme.dll", EntryPoint = "#135")] static extern int SetPreferredAppMode(int mode);

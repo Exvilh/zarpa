@@ -1,14 +1,15 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Historial</title>
-<style>
-*{box-sizing:border-box;margin:0}body{background:#000;color:#e2d6c3;font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;max-width:860px;margin:0 auto;padding:48px 24px}
-h1{font:400 38px/1.1 "Sitka Display",Georgia,serif;margin-bottom:20px}h2{font-size:13px;font-weight:600;color:#f0a546;margin:28px 0 6px 12px}
-input{width:100%;height:44px;padding:0 16px;border-radius:10px;border:1px solid #3b3126;background:#0c0906;color:inherit;font:inherit;outline:0}input:focus{border-color:#f0a546}
+<style id="tema">/*TEMA*/</style>
+<style>/*BASE*/
+h1{margin-bottom:20px}
+h2{font-size:13px;font-weight:600;color:var(--color);margin:28px 0 6px 12px}
+input{width:100%;height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--linea);background:var(--fondo);color:inherit;font:inherit;outline:0}input:focus{border-color:var(--color)}
 a{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,220px);gap:12px;padding:9px 12px;border-radius:8px;color:inherit;text-decoration:none}
-a:hover,a:focus-visible{background:#231c15;outline:0}a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d{color:#9c8d78}#v{color:#9c8d78;padding:32px 12px}
+a:hover,a:focus-visible{background:var(--alto);outline:0}a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d{color:var(--tenue)}#v{color:var(--tenue);padding:32px 12px}
 </style></head><body><h1>Historial</h1><input id="q" placeholder="Buscar en el historial" aria-label="Buscar en el historial"><div id="l"></div>
 <script>
 let all=[];const q=document.getElementById('q'),l=document.getElementById('l'),el=(t,c,x)=>{const e=document.createElement(t);e.className=c;e.textContent=x;return e};
 function pinta(){const s=q.value.toLowerCase(),o=[];let dia='';for(const p of all){if(s&&!(p.Url+p.Title).toLowerCase().includes(s))continue;const d=new Date(p.When),k=d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});if(k!==dia){dia=k;o.push(el('h2','',k[0].toUpperCase()+k.slice(1)))}const a=el('a','','');a.href=p.Url;a.append(el('span','d',d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})),el('span','',p.Title||p.Url),el('span','d',new URL(p.Url).hostname));o.push(a)}
 if(!o.length){const v=el('p','',s?'Nada coincide con esa búsqueda.':'Aquí aparecerán las páginas que visites.');v.id='v';o.push(v)}l.replaceChildren(...o)}
-q.oninput=pinta;chrome.webview.addEventListener('message',e=>{all=e.data;pinta()});chrome.webview.postMessage({t:'datos'});q.focus();
+q.oninput=pinta;chrome.webview.addEventListener('message',e=>{if(e.data.tema)document.getElementById('tema').textContent=e.data.tema;if(Array.isArray(e.data)){all=e.data;pinta()}});chrome.webview.postMessage({t:'datos'});q.focus();
 </script></body></html>

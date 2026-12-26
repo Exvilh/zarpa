@@ -5,10 +5,11 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>Candil</AssemblyName>
-    <RootNamespace>Candil</RootNamespace>
-    <Version>1.0.0</Version>
-    <ApplicationIcon>candil.ico</ApplicationIcon>
+    <AssemblyName>Zarpa</AssemblyName>
+    <RootNamespace>Zarpa</RootNamespace>
+    <Version>2.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>zarpa.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
@@ -22,8 +23,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <EmbeddedResource Include="ui\*.html" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource Include="ui\*.js" LogicalName="%(Filename)%(Extension)" />
-    <Resource Include="candil.ico" />
+    <EmbeddedResource Include="ui\*.js;ui\*.css" LogicalName="%(Filename)%(Extension)" />
+    <Resource Include="zarpa.ico" />
     <EmbeddedResource Include="escudo\*.js;escudo\*.txt" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="escudo\r\*" LogicalName="r/%(Filename)%(Extension)" />
     <None Include="escudo.zip" Condition="Exists('escudo.zip')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

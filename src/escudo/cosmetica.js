@@ -19,7 +19,7 @@
   for (const e of mias) if (!fuera.has(e)) (e[0] === 'h' ? ocultar : e[0] === 'c' ? estilos : pasos).push(e.slice(1));
 
   const hoja = new CSSStyleSheet();
-  hoja.replaceSync((ocultar.length ? ocultar.join(',') + '{display:none!important}' : '') + estilos.join('\n') + '[candil-fuera]{display:none!important}');
+  hoja.replaceSync((ocultar.length ? ocultar.join(',') + '{display:none!important}' : '') + estilos.join('\n') + '[zarpa-fuera]{display:none!important}');
   // Algunas webs reemplazan la lista de hojas al cargar: se vuelve a poner.
   const pon = () => { if (!document.adoptedStyleSheets.includes(hoja)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, hoja]; };
   if (ocultar.length || estilos.length || pasos.length) {
@@ -96,7 +96,7 @@
     for (const [p, fin] of reglas) try {
       for (const e of aplica(p, [document])) {
         if (e === document || e === document.documentElement || e === document.body) continue;
-        if (!fin) e.setAttribute('candil-fuera', '');
+        if (!fin) e.setAttribute('zarpa-fuera', '');
         else if (fin[0] === 'remove') e.remove();
         else { const q = patron(fin[1]); if (fin[0] === 'remove-attr') { for (const a of [...e.attributes]) if (q instanceof RegExp ? q.test(a.name) : a.name === fin[1]) e.removeAttribute(a.name); } else for (const c of [...e.classList]) if (q instanceof RegExp ? q.test(c) : c === fin[1]) e.classList.remove(c); }
       }

@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Ajustes</title><style id="tema">/*TEMA*/</style>
+<style>/*BASE*//*FONDOS*/
+h2{font-size:19px;font-weight:650;margin:44px 0 6px}h2+p{margin-bottom:14px}p{color:var(--tenue);font-size:14px;max-width:62ch}b{font-weight:600}
+.f[hidden]{display:none}.f:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;padding:16px 0;border-top:1px solid var(--alto);cursor:pointer}
+#t{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px;margin:0 -8px 14px}
+#t label{display:grid;justify-items:center;gap:8px;padding:12px 4px 10px;border-radius:12px;cursor:pointer;font-size:13px;position:relative}#t label:hover{background:var(--fondo)}
+#t input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}#t i{width:52px;height:52px;border-radius:50%;background:linear-gradient(205deg,var(--p),var(--q));-webkit-mask:var(--z) center/contain;mask:var(--z) center/contain}
+#t label:has(:checked){background:var(--alto);font-weight:600}#t label:has(:focus-visible){outline:2px solid var(--color)}
+#w{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:8px}
+#w button{display:block;padding:0;background:none;border:0;text-align:left;font-size:13px}#w i{display:block;aspect-ratio:16/10;border-radius:10px;margin-bottom:6px;outline:1px solid var(--linea);outline-offset:-1px;background-size:cover;background-position:center}#w [data-w=estrellas]{background-size:130px 125px,130px 125px,130px 125px,130px 125px,130px 125px,130px 125px,100% 100%}
+#w [aria-pressed=true]{font-weight:600}#w [aria-pressed=true] i{outline:3px solid var(--color)}#w .m{display:grid;place-items:center;background:var(--fondo) center/cover;color:var(--tenue);font:26px/1 "Segoe Fluent Icons","Segoe MDL2 Assets"}
+#os{accent-color:var(--color);width:180px;align-self:center}
+#v{display:flex;gap:16px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--fondo);border-radius:14px;padding:18px 20px;margin-top:14px}#v p{font-variant-numeric:tabular-nums}
+select{font:inherit;color:inherit;background:var(--alto);border:0;border-radius:8px;padding:8px 10px;align-self:center}
+</style></head><body><h1>Ajustes</h1>
+<h2 id="act">Zarpa</h2><div id="v"><div><b id="ver"></b><p id="ut" role="status"></p></div><button class="a" id="ub">Actualizar</button></div>
+<div id="l0" style="margin-top:16px"></div>
+<h2>Color</h2><p>Cambia la ventana, la página de inicio y los menús.</p><div id="t" role="radiogroup" aria-label="Tema"></div><div id="l1"></div>
+<h2>Fondo de pantalla</h2><p>Se ve en la página de inicio. Los dibujados usan los colores de tu tema.</p><div id="w"></div><label class="f" id="osf" style="border:0" hidden><div><b>Oscurecer la imagen</b><p>Para que la hora y el buscador se lean bien.</p></div><input type="range" id="os" min="0" max="85" step="5"></label>
+<h2>Privacidad</h2><div id="l2"></div>
+<h2>Memoria</h2><div id="l3"></div>
+<p style="border-top:1px solid var(--alto);padding-top:20px;margin-top:28px">Siempre activo: Zarpa quita los códigos de seguimiento de los enlaces, pide a las webs que no vendan tus datos, oculta las direcciones de tu red en las videollamadas y corta los avisos de uso que el motor manda a Microsoft.</p>
+<p style="margin-top:10px">Listas de anuncios y rastreadores del <span id="f"></span>. Se renuevan solas cada cuatro días.</p>
+<script>
+const w=chrome.webview,$=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
+const Z=`url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><mask id="m"><path fill="#fff" d="M0 0h100v100H0z"/><path d="M55 -2Q51 50 9 84Q31 44 55 -2ZM78 -4Q71 60 21 104Q51 48 78 -4ZM93 16Q87 72 46 104Q69 62 93 16Z"/></mask><circle cx="50" cy="50" r="50" mask="url(#m)"/></svg>')}")`;
+document.documentElement.style.setProperty('--z',Z);
+const O={l0:[['UpdateNotice','Avisar cuando salga una versión nueva','Lo pregunta a GitHub una vez al día.']],
+l1:[['ThemeDaily','Un color distinto cada día','Cambia solo a medianoche.']],
+l2:[['BlockThirdParty','Bloquear cookies de terceros','Impide que una empresa te siga de una web a otra. Si un inicio de sesión no funciona, prueba a apagarlo.'],
+['HidePrint','Disfrazar tu equipo','Las webs ven un ordenador corriente en vez del tuyo, y no pueden usar sus rasgos para reconocerte. Puede hacer que salgan más captchas.'],
+['SecureDns','DNS cifrado','Tu operadora no ve en el DNS qué webs buscas. Quien resuelve los nombres también bloquea webs con virus.'],
+['ClearOnExit','Borrar todo al cerrar','Al cerrar Zarpa se borran historial, cookies, caché y pestañas. Tendrás que iniciar sesión cada vez.'],
+['SafeBrowsing','Avisos de SmartScreen','Avisa de estafas y descargas con virus. A cambio, Microsoft recibe datos de lo que visitas y descargas.']],
+l3:[['SaveMemory','Ahorrar memoria','Para equipos de hasta 8 GB, donde viene encendido. Las pestañas que no miras se duermen al minuto y las olvidadas se cierran por dentro: al pulsarlas, se vuelven a cargar.']]};
+const c={};for(const g in O)for(const[k,t,d]of O[g]){const l=el('label','','f'),x=el('div'),p=el('p',d),i=c[k]=el('input','','i');p.id=k;i.type='checkbox';i.setAttribute('aria-describedby',k);i.onchange=()=>w.postMessage({t:'priv',k,on:i.checked});x.append(el('b',t),p);l.append(x,i);$(g).append(l);
+if(k==='SecureDns'){const r=el('div','','f'),q=el('div'),s=el('select');s.id='dns';s.setAttribute('aria-label','Servidor de DNS');for(const[v,n]of[['cloudflare','Cloudflare, más rápido'],['quad9','Quad9, fundación suiza']]){const o=el('option',n);o.value=v;s.append(o)}s.onchange=()=>w.postMessage({t:'priv',op:'dns',v:s.value});r.style.cssText='border:0;padding:0 0 16px;cursor:default';q.append(el('p','Quién resuelve los nombres. Quad9 puede tardar bastante más en webs que visitas por primera vez.'));r.append(q,s);$(g).append(r)}}
+let estado='';$('ub').onclick=()=>w.postMessage({t:'priv',op:estado==='lista'?'reiniciar':'actualizar'});
+let hechos=false,propio;function temas(d){if(!hechos){hechos=true;const una=(id,n,a,b)=>{const l=el('label'),r=el('input'),i=el('i');r.type='radio';r.name='t';r.value=id;i.style.cssText=`--p:${a};--q:${b}`;l.append(r,i,el('span',n));$('t').append(l);return[l,r,i]};
+for(const t of d.Themes)una(t.Id,t.Name,t.A,t.B)[1].onchange=()=>w.postMessage({t:'priv',op:'tema',v:t.Id});
+propio=una('propio','Tu color','#ff5f5f','#5f8cff');propio[2].style.background='conic-gradient(#ff5c6c,#f5b041,#5fd068,#37b6f6,#b987ff,#ff7ac6,#ff5c6c)';const k=propio[1];k.type='color';k.removeAttribute('name');k.setAttribute('aria-label','Elegir tu color');let q=0;k.oninput=()=>{clearTimeout(q);q=setTimeout(()=>w.postMessage({t:'priv',op:'tema',v:k.value}),60)}}
+for(const r of document.querySelectorAll('[name=t]'))r.checked=r.value===d.Theme;const m=d.Theme==='propio';propio[0].style.background=m?'var(--alto)':'';if(m)propio[1].value=d.Color.toLowerCase()}
+let hw=false;function fondos(d){if(!hw){hw=true;for(const f of[...d.Walls,{Id:'propio',Name:'Tu imagen'}]){const b=el('button'),i=el('i','',f.Id==='propio'?'m':'w');i.dataset.w=b.value=f.Id;b.append(i,f.Name);b.onclick=()=>w.postMessage({t:'priv',op:f.Id==='propio'?'imagen':'fondo',v:f.Id});$('w').append(b)}let q=0;$('os').oninput=()=>{clearTimeout(q);q=setTimeout(()=>w.postMessage({t:'priv',op:'oscuro',v:+$('os').value}),60)}}
+for(const b of $('w').children)b.setAttribute('aria-pressed',b.value===d.Wall.id);const m=$('w').lastChild.firstChild,p=d.Wall.id==='propio';m.style.backgroundImage=p?`url("${d.Wall.url}")`:'';m.textContent=p?'':'\uE8B9';$('osf').hidden=!p;$('os').value=d.Wall.oscuro}
+w.addEventListener('message',e=>{const d=e.data;if(d.tema){$('tema').textContent=d.tema;return}if(!d.Version)return;for(const k in c)c[k].checked=d[k];$('dns').value=d.Dns;$('dns').disabled=!d.SecureDns;$('f').textContent=d.Lists;$('ver').textContent='Versión '+d.Version;$('ut').textContent=d.Update||'Pulsa para buscar una versión nueva e instalarla.';estado=d.State;$('ub').disabled=estado==='ocupado';$('ub').textContent=estado==='lista'?'Reiniciar':'Actualizar';temas(d);fondos(d)});
+w.postMessage({t:'priv'});if(location.search==='?actualiza'){history.replaceState(0,'',location.pathname);w.postMessage({t:'priv',op:'actualizar'})}
+</script></body></html>

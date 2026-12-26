@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Candil;
+namespace Zarpa;
 
 /// Cuánta memoria tiene el equipo y cuánta le queda. De ello depende cuánto se guarda abierto.
 public static class Memory
@@ -9,7 +9,7 @@ public static class Memory
     struct Status { public uint Length, Load; public ulong Total, Free, a, b, c, d, e; }
     [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref Status s);
 
-    /// Para probar en un equipo grande: --memoria=4 hace creer a Candil que hay 4 GB.
+    /// Para probar en un equipo grande: --memoria=4 hace creer a Zarpa que hay 4 GB.
     public static double? Pretend;
 
     static Status Now() { var s = new Status { Length = (uint)Marshal.SizeOf<Status>() }; GlobalMemoryStatusEx(ref s); return s; }

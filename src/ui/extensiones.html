@@ -1,22 +1,20 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Extensiones</title>
-<style>
-*{box-sizing:border-box;margin:0}body{background:#000;color:#e2d6c3;font:15px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;max-width:820px;margin:0 auto;padding:56px 24px}
-h1{font:400 38px/1.1 "Sitka Display",Georgia,serif}.p{color:#9c8d78;margin:10px 0 24px;max-width:58ch}
-button{font:inherit;color:inherit;background:none;border:1px solid #3b3126;border-radius:8px;padding:7px 14px;cursor:pointer}button:hover{background:#231c15}button:focus-visible,input:focus-visible{outline:2px solid #f0a546;outline-offset:2px}
-.a{background:#f0a546;border-color:#f0a546;color:#120c06;font-weight:600}.a:hover{background:#ffbd66}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:16px;padding:20px 0;border-top:1px solid #2a231b;align-items:start}ul{list-style:none;padding:0}
-img,.v{width:36px;height:36px;border-radius:8px}.v{background:#231c15;color:#f0a546;font:22px/36px Georgia,serif;text-align:center}b{font-weight:600}small{color:#9c8d78;margin-left:8px}li p{color:#9c8d78;font-size:14px}.b{display:flex;gap:8px;margin-top:10px}.b button{padding:3px 11px;font-size:13px}
-input{appearance:none;width:40px;height:22px;border-radius:11px;background:#3b3126;position:relative;cursor:pointer;margin-top:4px}input::after{content:"";position:absolute;left:4px;top:4px;width:14px;height:14px;border-radius:50%;background:#9c8d78;transition:left .12s}input:checked{background:#f0a546}input:checked::after{left:22px;background:#120c06}input:disabled{opacity:.45;cursor:default}
-.n{margin-top:28px;border-top:1px solid #2a231b;padding-top:20px;font-size:14px}
-</style></head><body><h1>Extensiones</h1><p class="p">Busca en la tienda de Chrome y pulsa «Añadir a Candil» en la que quieras. También puedes traer las tuyas en .zip, .crx o carpeta.</p>
+<style id="tema">/*TEMA*/</style>
+<style>/*BASE*/
+h1{margin-bottom:20px}
+.p{color:var(--tenue);margin:10px 0 24px;max-width:58ch}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:16px;padding:20px 0;border-top:1px solid var(--alto);align-items:start}ul{list-style:none;padding:0}
+img,.v{width:36px;height:36px;border-radius:8px}img{box-sizing:border-box;padding:3px;background:#d9d9d9}.v{background:var(--alto);color:var(--color);font:700 17px/36px "Segoe UI",sans-serif;text-align:center}b{font-weight:600}small{color:var(--tenue);margin-left:8px}li p{color:var(--tenue);font-size:14px}.b{display:flex;gap:8px;margin-top:10px}.b button{padding:3px 11px;font-size:13px}
+.n{margin-top:28px;border-top:1px solid var(--alto);padding-top:20px;font-size:14px}
+</style></head><body><h1>Extensiones</h1><p class="p">Busca en la tienda de Chrome y pulsa «Añadir a Zarpa» en la que quieras. También puedes traer las tuyas en .zip, .crx o carpeta.</p>
 <nav><button class="a" data-op="tienda">Abrir la tienda</button><button data-op="archivo">Añadir desde archivo</button><button data-op="carpeta">Añadir desde carpeta</button><button data-op="actualizar">Buscar versiones nuevas</button></nav><ul id="l"></ul>
 <p class="p n">No todas funcionarán: el motor admite solo parte de lo que ofrece Chrome. Las de la tienda se actualizan solas una vez al día. Para poner al día una tuya, añade su versión nueva y sustituirá a la anterior.</p>
 <script>
 const w=chrome.webview,l=document.getElementById('l'),el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e},di=(op,id,on)=>w.postMessage({t:'ext',op,id,on});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>di(b.dataset.op));
-w.addEventListener('message',e=>l.replaceChildren(...e.data.map(x=>{const li=el('li'),c=el('div'),h=el('b',x.Name),i=x.Icon?el('img'):el('div',[...x.Name][0].toUpperCase(),'v');if(x.Icon){i.src=x.Icon;i.alt=''}
+w.addEventListener('message',e=>{if(e.data.tema){document.getElementById('tema').textContent=e.data.tema;return}if(!Array.isArray(e.data))return;l.replaceChildren(...e.data.map(x=>{const li=el('li'),c=el('div'),h=el('b',x.Name),i=x.Icon?el('img'):el('div',[...x.Name][0].toUpperCase(),'v');if(x.Icon){i.src=x.Icon;i.alt=''}
 const n=el('div');n.append(h,el('small',x.Version+(x.FromStore?' · tienda':'')));c.append(n,el('p',x.Description));const b=el('div','','b'),p=(t,op)=>{const k=el('button',t);k.onclick=()=>di(op,x.Id);k.setAttribute('aria-label',t+' '+x.Name);b.append(k)};
 if(x.HasPopup)p('Abrir','abrir');if(x.HasOptions)p('Ajustes','ajustes');p('Quitar','quitar');c.append(b);
-const s=el('input');s.type='checkbox';s.checked=x.Enabled;s.setAttribute('aria-label','Activar '+x.Name);s.onchange=()=>di('activar',x.Id,s.checked);li.append(i,c,s);return li})));
+const s=el('input','','i');s.type='checkbox';s.checked=x.Enabled;s.setAttribute('aria-label','Activar '+x.Name);s.onchange=()=>di('activar',x.Id,s.checked);li.append(i,c,s);return li}))});
 di('lista');
 </script></body></html>

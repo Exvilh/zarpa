@@ -7,19 +7,22 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
 
-namespace Candil;
+namespace Zarpa;
 
-/// El bloqueador de Candil. Vive en una carpeta de reglas que el motor aplica solo: no tiene proceso propio.
+/// El bloqueador de Zarpa. Vive en una carpeta de reglas que el motor aplica solo: no tiene proceso propio.
 public static class Shield
 {
     static string Root => Path.Combine(Store.Dir, "extensiones");
     static string Dir => Path.Combine(Root, "escudo"); // ruta fija: de ella sale el identificador
     public static string Staged => Path.Combine(Root, "escudo.nuevo");
     static string Pack => Path.Combine(AppContext.BaseDirectory, "escudo.zip");
-    const string Stamp = "fecha.txt", Name = "Candil escudo";
+    const string Stamp = "fecha.txt", FormatFile = "formato.txt", Name = "Zarpa escudo";
 
     public static DateTime ListsDate => DateOf(Dir);
-    static DateTime DateOf(string dir) => File.Exists(Path.Combine(dir, Stamp)) ? ReadStamp(File.ReadAllText(Path.Combine(dir, Stamp))) : default;
+    /// Cambia cuando el programa deja de entender las carpetas compiladas por versiones anteriores.
+    const string Format = "2";
+    static bool Fits(string dir) => File.Exists(Path.Combine(dir, FormatFile)) && File.ReadAllText(Path.Combine(dir, FormatFile)) == Format;
+    static DateTime DateOf(string dir) => Fits(dir) && File.Exists(Path.Combine(dir, Stamp)) ? ReadStamp(File.ReadAllText(Path.Combine(dir, Stamp))) : default;
     static DateTime ReadStamp(string s) => DateTime.Parse(s.Trim(), null, System.Globalization.DateTimeStyles.RoundtripKind);
 
     // ───────── Antes de arrancar el motor ─────────
@@ -66,7 +69,7 @@ public static class Shield
             {
                 new { matches = new[] { "*://www.youtube.com/*" }, exclude_matches = except, js = new[] { "youtube.js" }, world = "MAIN", run_at = "document_start" },
                 new { matches = new[] { "<all_urls>" }, exclude_matches = except, js = scripts, world = "MAIN", run_at = "document_start", all_frames = true, match_origin_as_fallback = true },
-                new { matches = new[] { "<all_urls>" }, exclude_matches = except.Concat(noGeneric).ToArray(), css = new[] { "generico.css" }, run_at = "document_start" },
+                new { matches = new[] { "<all_urls>" }, exclude_matches = except.Concat(noGeneric).ToArray(), css = new[] { "generico.css" }, js = new[] { "lento.js" }, run_at = "document_start" },
                 new { matches = new[] { "<all_urls>" }, exclude_matches = except, js = new[] { "cosmetica.js" }, run_at = "document_start" },
             },
             ["web_accessible_resources"] = new[] { new { resources = new[] { "r/*" }, matches = new[] { "<all_urls>" }, use_dynamic_url = true } },
@@ -91,7 +94,7 @@ public static class Shield
     public static async Task InstallAsync(CoreWebView2Profile profile, bool changed)
     {
         var all = await profile.GetBrowserExtensionsAsync();
-        // Versiones anteriores de Candil traían uBlock Origin Lite de serie.
+        // Versiones anteriores de Zarpa traían uBlock Origin Lite de serie.
         if (all.FirstOrDefault(x => x.Name.StartsWith("uBlock") && !Store.S.UserExtensions.ContainsKey(x.Id)) is { } old) await old.RemoveAsync();
         if (Path.Combine(Root, "ubol") is var u && Directory.Exists(u)) Directory.Delete(u, true);
         var ext = all.FirstOrDefault(x => x.Name == Name);
@@ -150,7 +153,7 @@ public static class Shield
 
     // ───────── Puesta al día ─────────
 
-    /// Baja las listas y las compila; se estrenan al volver a abrir Candil.
+    /// Baja las listas y las compila; se estrenan al volver a abrir Zarpa.
     public static async Task UpdateAsync(Func<List<string>, Task<bool[]>> valid)
     {
         using var http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(60) };
@@ -172,6 +175,7 @@ public static class Shield
             using var s = asm.GetManifestResourceStream(n)!; using var o = File.Create(Path.Combine(Staged, n));
             s.CopyTo(o);
         }
+        File.WriteAllText(Path.Combine(Staged, FormatFile), Format);
         File.WriteAllText(Path.Combine(Staged, Stamp), DateTime.UtcNow.ToString("O")); // lo último: sin fecha, la carpeta no se usa
         return f;
     }
@@ -192,7 +196,9 @@ public static class Privacy
         return string.Join(' ', new[]
         {
             // El motor invierte los colores al pintar: sin destellos blancos y también dentro de los marcos.
-            "--enable-features=WebContentsForceDark",
+            // Y guarda las últimas páginas tal como estaban: volver atrás es instantáneo.
+            // Cada página guardada ocupa unos 150 MB: se guardan pocas y durante poco rato, que es cuando se vuelve atrás.
+            "--enable-features=WebContentsForceDark" + (Memory.Tight ? "" : $",BackForwardCache:TimeToLiveInBackForwardCacheInSeconds/{(Memory.Saving ? 60 : 180)},BackForwardCacheSize:cache_size/{(Memory.Saving ? 1 : 2)}/foreground_cache_size/{(Memory.Saving ? 1 : 2)}"),
             off.Count > 0 ? "--disable-features=" + string.Join(',', off) : "",
             // En una videollamada, las webs no ven las direcciones de tu red ni se saltan la VPN.
             "--webrtc-ip-handling-policy=default_public_interface_only",
@@ -204,6 +210,9 @@ public static class Privacy
         }.Where(x => x != ""));
     }
 
+    /// Quien resuelve los nombres. Los dos bloquean webs con virus y dicen no guardar tu dirección.
+    static string DnsServer => Store.S.DnsProvider == "quad9" ? "https://dns.quad9.net/dns-query" : "https://security.cloudflare-dns.com/dns-query";
+
     /// El DNS cifrado solo se puede elegir en el archivo de estado del motor, y con el motor parado.
     public static void PrepareDns()
     {
@@ -211,7 +220,7 @@ public static class Privacy
         JsonObject o;
         try { o = File.Exists(p) ? JsonNode.Parse(File.ReadAllText(p)) as JsonObject ?? [] : []; }
         catch (JsonException) { return; } // el motor sabe rehacer su archivo; aquí no se toca
-        var want = Store.S.SecureDns ? new JsonObject { ["mode"] = "secure", ["templates"] = "https://dns.quad9.net/dns-query" } : new JsonObject { ["mode"] = "automatic", ["templates"] = "" };
+        var want = Store.S.SecureDns ? new JsonObject { ["mode"] = "secure", ["templates"] = DnsServer } : new JsonObject { ["mode"] = "automatic", ["templates"] = "" };
         if (JsonNode.DeepEquals(o["dns_over_https"], want)) return;
         o["dns_over_https"] = want;
         Directory.CreateDirectory(Path.GetDirectoryName(p)!);

@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
 
-namespace Candil;
+namespace Zarpa;
 
 public record ExtensionInfo(string Id, string Name, string Version, string Description, string Icon, bool Enabled, bool HasPopup, bool HasOptions, bool FromStore);
 

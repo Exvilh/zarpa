@@ -213,7 +213,7 @@
   // ── Textos de nodos ──
   // Con «Trusted Types» (YouTube, Google) un script cambiado a mano no se ejecuta: hay que firmarlo.
   let firma = null;
-  try { firma = W.trustedTypes?.createPolicy('candil', { createScript: x => x }) ?? null; } catch { }
+  try { firma = W.trustedTypes?.createPolicy('zarpa', { createScript: x => x }) ?? null; } catch { }
   const nodos = (nombre, f) => {
     const n = casa(nombre), mira = e => { if (n(e.nodeName.toLowerCase()) || n(e.nodeName)) for (const t of e.nodeName === '#text' ? [e] : e.childNodes) if (t.nodeType === 3 && t.nodeValue) { const v = f(t.nodeValue); if (v !== undefined && v !== t.nodeValue) { if (e.nodeName === 'SCRIPT' && firma) e.textContent = firma.createScript(v); else t.nodeValue = v; } } };
     const o = new MutationObserver(ms => { for (const m of ms) for (const e of m.addedNodes) { if (e.nodeType === 1 || e.nodeType === 3) mira(e); } });

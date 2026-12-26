@@ -1,7 +1,7 @@
 #:property PublishAot=false
-// dotnet run pruebas/firma.cs -- <Candil.dll> <archivo.crx> <id> : la firma buena pasa y las alteradas no
+// dotnet run pruebas/firma.cs -- <Zarpa.dll> <archivo.crx> <id> : la firma buena pasa y las alteradas no
 using System.Reflection;
-var m = Assembly.LoadFrom(Path.GetFullPath(args[0])).GetType("Candil.Extensions")!.GetMethod("VerifiedKey", BindingFlags.NonPublic | BindingFlags.Static)!;
+var m = Assembly.LoadFrom(Path.GetFullPath(args[0])).GetType("Zarpa.Extensions")!.GetMethod("VerifiedKey", BindingFlags.NonPublic | BindingFlags.Static)!;
 var crx = File.ReadAllBytes(args[1]);
 string? Key(byte[] b, string id) { try { return (string?)m.Invoke(null, [b, id]); } catch (TargetInvocationException) { return null; } }
 bool Ok(byte[] b, string id) => Key(b, id) != null;

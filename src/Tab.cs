@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Wpf;
 
-namespace Candil;
+namespace Zarpa;
 
 public class Tab : INotifyPropertyChanged
 {
@@ -32,6 +32,7 @@ public class Tab : INotifyPropertyChanged
     public string? NightScript;   // identificador del script nocturno registrado en esta pestaña
     public bool DarkSuspended;    // el modo oscuro está apagado para la web actual
     public bool Stale;            // cambió la luz mientras dormía
+    public bool Ready;            // vista creada de antemano, a la espera de su primera página
     public bool Fresh;            // ventana abierta por una web que aún no ha cargado nada
     public string Opener = "";
     public int Downloads;         // en curso: con alguna, no se duerme

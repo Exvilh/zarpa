@@ -2,7 +2,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Windows;
 
-namespace Candil;
+namespace Zarpa;
 
 public partial class App : Application
 {
@@ -14,7 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // Uso: Candil.exe [url] [--datos=carpeta] [--depurar=puerto] [--dormir=segundos] [--memoria=GB] [--compilar=carpeta con las listas]
+        // Uso: Zarpa.exe [url] [--datos=carpeta] [--depurar=puerto] [--dormir=segundos] [--memoria=GB] [--compilar=carpeta con las listas]
         string? Opt(string n) => e.Args.FirstOrDefault(a => a.StartsWith($"--{n}="))?[(n.Length + 3)..];
         var url = e.Args.FirstOrDefault(a => !a.StartsWith("--"));
         if (url != null && File.Exists(url)) url = new Uri(Path.GetFullPath(url)).AbsoluteUri;
@@ -24,10 +24,10 @@ public partial class App : Application
         KeptArgs = e.Args.Where(a => a.StartsWith("--") && !a.StartsWith("--esperar=")).ToArray();
         if (Opt("esperar") is { } pid) // reinicio: espera a que se cierre la ventana anterior
             try { System.Diagnostics.Process.GetProcessById(int.Parse(pid)).WaitForExit(30000); } catch (ArgumentException) { }
-        Store.Dir = Path.GetFullPath(Opt("datos") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".candil"));
+        Store.Dir = Path.GetFullPath(Opt("datos") ?? DefaultDir());
         Directory.CreateDirectory(Store.Dir);
 
-        var id = "Candil-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        var id = "Zarpa-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Store.Dir.ToLowerInvariant())))[..16];
         _mutex = new Mutex(true, id, out var first);
         if (!first)
@@ -46,10 +46,20 @@ public partial class App : Application
 
         Ask.DarkenSystemDialogs();
         Store.Load();
+        Themes.Apply();
         var win = new MainWindow(url, Opt("depurar"));
         MainWindow = win;
         win.Show();
         _ = Listen(id, win);
+        _ = Task.Run(Updater.Clean);
+    }
+
+    /// Quien viene de cuando el navegador se llamaba Candil conserva su carpeta: dentro hay rutas que no se pueden mover.
+    static string DefaultDir()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var now = Path.Combine(home, ".zarpa"); var before = Path.Combine(home, ".candil");
+        return !Directory.Exists(now) && File.Exists(Path.Combine(before, "ajustes.json")) ? before : now;
     }
 
     static async Task Listen(string id, MainWindow win)

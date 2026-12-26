@@ -1,4 +1,4 @@
-! Reglas propias de Candil: lo que se cuela en las listas públicas.
+! Reglas propias de Zarpa: lo que se cuela en las listas públicas.
 ||doubleclick.net^$third-party
 ||cdn.onesignal.com^$third-party
 ||cdn.ampproject.org/v0/amp-ad-

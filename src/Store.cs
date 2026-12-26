@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Candil;
+namespace Zarpa;
 
 public record Page(string Url, string Title, DateTime When);
 
@@ -12,14 +12,21 @@ public class Settings
     public bool SafeBrowsing { get; set; }            // SmartScreen
     public bool BlockThirdParty { get; set; } = true; // cookies de terceros
     public bool SecureDns { get; set; } = true;
+    public string DnsProvider { get; set; } = "cloudflare"; // o quad9, más lento
     public bool HidePrint { get; set; } = true;       // huella digital
     public bool ClearOnExit { get; set; }
     public bool? SaveMemory { get; set; }             // null: lo decide la memoria del equipo
+    public string Theme { get; set; } = "zarpa";      // nombre de un tema, o un color propio como #37B6F6
+    public bool ThemeDaily { get; set; }
+    public string Wallpaper { get; set; } = "negro";  // fondo de la página de inicio
+    public int WallpaperDim { get; set; } = 35;       // cuánto se oscurece una imagen propia, de 0 a 85
+    public bool UpdateNotice { get; set; } = true;
+    public DateTime UpdateChecked { get; set; }
     public DateTime ExtensionsChecked { get; set; }
     public int PrintKey { get; set; }
     public List<string> DarkOff { get; set; } = [];   // sitios sin modo oscuro
     public List<string> AdsAllowed { get; set; } = []; // sitios sin bloqueador
-    public int Glow { get; set; } = 45;               // luz de candil, de 0 a 100
+    public int Glow { get; set; } = 45;               // luz cálida, de 0 a 100
     public bool GlowByHour { get; set; } = true;
     public Dictionary<string, string> UserExtensions { get; set; } = []; // ID → carpeta
     public List<Page> Session { get; set; } = [];
@@ -36,7 +43,7 @@ public static class Store
     public static List<Page> Favorites = [];
     public static List<Page> History = [];
     static bool _historyDirty;
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    static readonly JsonSerializerOptions Json = new();
 
     public static void Load()
     {
@@ -53,11 +60,21 @@ public static class Store
         catch (JsonException) { File.Move(p, p + ".danado", true); return null; }
     }
 
+    static readonly Dictionary<string, string> _saved = [];
+    static readonly object _writing = new();
+
+    /// Si no ha cambiado nada, no se toca el disco.
     static void Write(string name, object data)
     {
-        var p = Path.Combine(Dir, name);
-        File.WriteAllText(p + ".tmp", JsonSerializer.Serialize(data, Json));
-        File.Move(p + ".tmp", p, true);
+        var text = JsonSerializer.Serialize(data, Json);
+        lock (_writing)
+        {
+            if (_saved.GetValueOrDefault(name) == text) return;
+            var p = Path.Combine(Dir, name);
+            File.WriteAllText(p + ".tmp", text);
+            File.Move(p + ".tmp", p, true);
+            _saved[name] = text;
+        }
     }
 
     public static void SaveSettings() => Write("ajustes.json", S);
@@ -65,9 +82,17 @@ public static class Store
 
     public static void SaveHistory()
     {
-        if (!_historyDirty) return;
-        Write("historial.json", History);
         _historyDirty = false;
+        Write("historial.json", History);
+    }
+
+    /// Con miles de páginas, escribir el historial se notaría como un tirón: se copia aquí y se escribe aparte.
+    public static void SaveHistoryLater()
+    {
+        if (!_historyDirty) return;
+        _historyDirty = false;
+        var copy = History.ToArray();
+        _ = Task.Run(() => { try { Write("historial.json", copy); } catch (IOException) { _historyDirty = true; } });
     }
 
     public static void Visit(string url, string title)

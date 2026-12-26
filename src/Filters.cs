@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Candil;
+namespace Zarpa;
 
 /// Convierte las listas públicas de filtros en reglas que el motor aplica por su cuenta, sin código en segundo plano.
 public class Filters
@@ -79,7 +79,7 @@ public class Filters
         await Task.Run(() =>
         {
             var lines = Lists.Where(l => texts.ContainsKey(l.Name)).Select(l => (l.Trusted, Lines: Conditional(texts[l.Name]).ToList()))
-                .Append((Trusted: true, Lines: Conditional(Asset("candil.txt")).ToList())).ToList();
+                .Append((Trusted: true, Lines: Conditional(Asset("propias.txt")).ToList())).ToList();
             foreach (var l in lines) foreach (var s in l.Lines) if (s.Contains("badfilter")) f.Cancel(s);
             foreach (var l in lines) foreach (var s in l.Lines) f.Line(s, l.Trusted);
         });
@@ -362,6 +362,13 @@ public class Filters
         star.UnionWith(disputed.Select(s => "h" + s));
         foreach (var v in _hide.Values) v.RemoveWhere(e => _genericOff.Contains(e));
 
+        // «algo ~ *» obliga a recalcular la página entera a cada cambio, en todas las webs, por un anuncio de una.
+        Stats["generales descartadas"] = _generic.RemoveWhere(s => Regex.IsMatch(s, @"[\s>+~]\*$"));
+        // Las que miran a dónde apunta un enlace son cientos y obligarían a comprobarlas todas en cada enlace y en cada cambio.
+        var slow = _generic.Where(IsSlow).Order(StringComparer.Ordinal).ToList();
+        _generic.ExceptWith(slow);
+        Stats["generales por enlace"] = slow.Count;
+        File.WriteAllText(Path.Combine(dir, "lento.js"), Asset("lento.js").Replace("/*LENTOS*/[]", Narrow(JsonSerializer.Serialize(slow, Relaxed))));
         var css = new StringBuilder();
         foreach (var part in _generic.Order(StringComparer.Ordinal).Chunk(60)) css.Append(string.Join(',', part)).Append("{display:none!important}\n");
         File.WriteAllText(Path.Combine(dir, "generico.css"), css.ToString());
@@ -375,6 +382,14 @@ public class Filters
     }
 
     public static string Asset(string name) { using var r = new StreamReader(typeof(Filters).Assembly.GetManifestResourceStream(name)!); return r.ReadToEnd(); }
+
+    /// ¿Depende de a dónde apunta el propio enlace? «a[href^="https://…"]», pero no «[href=…] > img».
+    static bool IsSlow(string s) => Regex.IsMatch(s, @"^(?:a)?\[href[*^$]?=(?:""[^""]*""|'[^']*')\](?:\[[^\]\s]+\])*$");
+
+    static readonly JsonSerializerOptions Relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// Un solo carácter fuera de Latin-1 hace que el motor guarde todo el texto con el doble de memoria, y va en cada página.
+    static string Narrow(string json) => Regex.Replace(json, @"[^\x00-\xff]", m => $"\\u{(int)m.Value[0]:x4}");
 
     /// Mete los datos en el script como dos textos planos: índice «sitio:posiciones» y entradas. Consultarlos no exige trocear nada.
     static string Fill(string asset, Dictionary<string, HashSet<string>> data)
@@ -390,8 +405,7 @@ public class Filters
             foreach (var site in g.Key.Split(',')) at[site] = at.TryGetValue(site, out var p) ? p + "," + pos : pos;
         }
         foreach (var (site, p) in at.OrderBy(x => x.Key, StringComparer.Ordinal)) index.Append(site).Append(':').Append(p).Append('\n');
-        var relaxed = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-        return Asset(asset).Replace("/*INDICE*/''", JsonSerializer.Serialize(index.ToString(), relaxed)).Replace("/*ENTRADAS*/''", JsonSerializer.Serialize(text.ToString(), relaxed));
+        return Asset(asset).Replace("/*INDICE*/''", Narrow(JsonSerializer.Serialize(index.ToString(), Relaxed))).Replace("/*ENTRADAS*/''", Narrow(JsonSerializer.Serialize(text.ToString(), Relaxed)));
     }
 
     static string ToBase36(int n)
