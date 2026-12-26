@@ -1,0 +1,9 @@
+! Reglas propias de Candil: lo que se cuela en las listas públicas.
+||doubleclick.net^$third-party
+||cdn.onesignal.com^$third-party
+||cdn.ampproject.org/v0/amp-ad-
+||cdn.ampproject.org/v0/amp-auto-ads-
+||cdn.ampproject.org/v0/amp-analytics-
+||dev.visualwebsiteoptimizer.com/j.php$third-party
+! El aviso de cookies de Google no avanza si no puede enviar su registro
+@@||play.google.com/log?$domain=consent.google.com|consent.youtube.com

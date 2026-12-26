@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Inicio</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#e2d6c3;font:15px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 24px 48px;overflow-x:hidden}
+#lampara{position:relative;height:clamp(200px,38vh,340px);aspect-ratio:240/300}
+#lampara svg{height:100%;display:block;position:relative;overflow:visible}
+#halo{position:absolute;left:19%;top:70%;width:min(1100px,150vw);height:min(1100px,150vw);transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(240,165,70,calc(.34*var(--f))) 0,rgba(214,120,40,calc(.13*var(--f))) 28%,transparent 62%);pointer-events:none;opacity:var(--h,1)}
+#llama{transform-box:fill-box;transform-origin:50% 100%;transform:var(--l,none)}#tam{transform-box:fill-box;transform-origin:50% 100%;transform:scale(var(--f))}
+main{position:relative;width:min(600px,100%);text-align:center;margin-top:10px}
+time{display:block;font:400 clamp(76px,12vw,132px)/1 "Sitka Display",Georgia,serif;letter-spacing:-.02em;padding-bottom:.08em;background:radial-gradient(circle at 34% -30%,#ffd99b,#d98a35 75%,#a8642a);-webkit-background-clip:text;color:transparent}
+#dia{color:#9c8d78;margin:4px 0 34px}
+input{width:100%;height:52px;padding:0 20px;border-radius:12px;border:1px solid #3b3126;background:#0c0906;color:inherit;font:inherit;font-size:16px;outline:0}
+input:focus{border-color:#f0a546}input::placeholder{color:#9c8d78}
+ul{list-style:none;padding:0;margin-top:26px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px;text-align:left}
+a{display:block;padding:9px 14px;border-radius:8px;color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a:hover,a:focus-visible{background:#231c15;outline:0}a small{display:block;color:#9c8d78;overflow:hidden;text-overflow:ellipsis}
+</style></head><body style="--f:1">
+<div id="lampara" aria-hidden="true"><div id="halo"></div>
+<svg viewBox="0 0 240 300"><defs>
+<linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="#8a5a2c"/><stop offset=".35" stop-color="#4a3524"/><stop offset="1" stop-color="#1d1712"/></linearGradient>
+<linearGradient id="v" y1="1" y2="0" x2="0"><stop offset="0" stop-color="#6b4826"/><stop offset="1" stop-color="#33241a"/></linearGradient>
+<radialGradient id="g" cx=".5" cy=".78" r=".75"><stop offset="0" stop-color="#fff3d2"/><stop offset=".35" stop-color="#ffcb6e"/><stop offset=".75" stop-color="#f08f2e"/><stop offset="1" stop-color="#c9551a"/></radialGradient></defs>
+<g fill="none" stroke="url(#v)" stroke-width="5" stroke-linecap="round"><path d="M121 -8V96"/><path d="M121 96c-9 7 9 12 0 19s9 12 0 19s9 12 0 19" stroke-width="4"/><path d="M121 153C122 186 206 176 205 228" stroke="url(#h)"/></g>
+<path d="M42 222C66 226 90 226 124 226H206C212 226 214 231 210 237C197 259 170 270 138 270C100 270 72 252 42 228Z" fill="url(#h)"/>
+<path d="M42 222C66 226 90 226 124 226H208" fill="none" stroke="#e39a48" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+<path d="M62 227C55 223 49 219 45 213" stroke="#120c06" stroke-width="5" stroke-linecap="round" fill="none"/>
+<g id="tam"><path id="llama" d="M46 148C50 170 66 180 66 198C66 211 57 218 46 218C35 218 27 210 27 198C27 186 35 181 37 169C42 174 43 179 43 184C48 174 48 160 46 148Z" fill="url(#g)"/></g></svg></div>
+<main><time id="hora"></time><p id="dia"></p>
+<form><input id="q" placeholder="Busca en Google o escribe una dirección" aria-label="Buscar" autocomplete="off" spellcheck="false"></form><ul id="favs"></ul></main>
+<script>
+const $=i=>document.getElementById(i),w=chrome.webview;
+function tic(){const d=new Date,h=d.getHours()+d.getMinutes()/60,n=h>=23||h<6?1:h>=18?(h-18)/5:h<8?(8-h)/2:0;const x=d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});if($('hora').textContent===x)return;$('hora').textContent=x;const t=d.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'});$('dia').textContent=t[0].toUpperCase()+t.slice(1);
+document.body.style.setProperty('--f',(.62+.38*n).toFixed(2))} // de día arde bajito; de noche, entera
+tic();setInterval(tic,1000);
+// La llama se mueve a siete pasos por segundo y descansa si nadie mueve el ratón: animarla sin parar gastaba un cuarto de núcleo.
+let ll=0,visto=0,t0=0;const llama=()=>{if(document.hidden||performance.now()-visto>15000){clearInterval(ll);ll=0;return}const t=(t0+=.14),a=Math.sin(t*2.7)+Math.sin(t*4.3+1)*.6,b=Math.sin(t*1.9+2);$('llama').style.setProperty('--l',`scale(${(1-a*.02).toFixed(3)},${(1+a*.04).toFixed(3)}) skewX(${(b*2.2).toFixed(2)}deg)`);$('halo').style.setProperty('--h',(.94+a*.035).toFixed(3))},aviva=()=>{visto=performance.now();if(!ll&&!matchMedia('(prefers-reduced-motion:reduce)').matches)ll=setInterval(llama,140)};
+aviva();addEventListener('pointermove',aviva);addEventListener('visibilitychange',aviva);
+document.forms[0].onsubmit=e=>{e.preventDefault();if($('q').value.trim())w.postMessage({t:'buscar',q:$('q').value})};
+w.addEventListener('message',e=>$('favs').replaceChildren(...e.data.map(f=>{const li=document.createElement('li'),a=document.createElement('a'),s=document.createElement('small');a.href=f.Url;a.textContent=f.Title;s.textContent=new URL(f.Url).hostname;a.append(s);li.append(a);return li})));
+w.postMessage({t:'datos'});
+</script></body></html>
