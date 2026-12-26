@@ -5,6 +5,7 @@
 - **Widgets** en el inicio: el tiempo, notas, tareas, calendario y cuenta atrás.
 - **El fondo ya no es siempre negro.** Cinco tonos, de negro puro a claro, 18 temas y 13 fondos, algunos mucho más vivos.
 - **Animaciones** en pestañas, botones, menús y ajustes. No repiten nada en segundo plano y se apagan con un interruptor.
+- **Arreglado (Windows):** una web que cerraba su propia ventana podía cerrar Zarpa entera.
 
 ### Instalar
 
