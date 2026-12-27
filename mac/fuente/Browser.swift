@@ -3,7 +3,7 @@ import WebKit
 
 @MainActor final class Tab {
     var title = "Nueva pestaña", url = "", icon: NSImage?, web: WKWebView?, state: Any?
-    var selected = false, loading = false, fresh = false, opener: URL?, equipped = "", host = "", seen = Date(), downloads = 0, filled = false
+    var selected = false, loading = false, fresh = false, opener: URL?, equipped = "", host = "", seen = Date(), downloads = 0
     var watch: [NSKeyValueObservation] = []
     weak var from: Tab? // la que la abrió: al cerrarse se vuelve a ella
     var who: (site: String, user: String, when: Date)? // el nombre escrito en una página que aún no pide la contraseña
@@ -164,11 +164,7 @@ import WebKit
             then(w)
         }
     }
-    private func drop(_ t: Tab) { t.watch = []; t.web?.navigationDelegate = nil; t.web?.uiDelegate = nil; t.web?.configuration.userContentController.removeAllScriptMessageHandlers(); if let w = t.web { let v = ProcessInfo.processInfo.environment["VARIANTE"] ?? "A", f = t.filled; unfill(w) { w in
-            if !f || v == "A" { w.removeFromSuperview(); return }
-            if v == "B" { w.removeFromSuperview() } else { w.isHidden = true }
-            Task { try? await Task.sleep(nanoseconds: 30_000_000_000); w.removeFromSuperview(); print("   soltada", v) }
-        } }; t.filled = false; t.web = nil; t.equipped = ""; t.loading = false }
+    private func drop(_ t: Tab) { t.watch = []; t.web?.navigationDelegate = nil; t.web?.uiDelegate = nil; t.web?.configuration.userContentController.removeAllScriptMessageHandlers(); if let w = t.web { unfill(w) { $0.removeFromSuperview() } }; t.web = nil; t.equipped = ""; t.loading = false }
 
     // ───────── Pestañas ─────────
 
@@ -216,7 +212,7 @@ import WebKit
     }
     /// A pantalla completa, WebKit saca la página de la ventana y luego la devuelve. Si macOS falla a medias, no la devuelve: se le deja un momento y se recoge.
     private func fullscreen(_ w: WKWebView) {
-        print("   estado", w.fullscreenState.rawValue); if w.filling { tab(w)?.filled = true }
+        print("   estado", w.fullscreenState.rawValue)
         guard !w.filling else { return }
         layout()
         Task { [weak self] in try? await Task.sleep(nanoseconds: 1_000_000_000); self?.recover(w) }
