@@ -4,7 +4,8 @@ permissions: { contents: read }
 jobs:
   prueba:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { m: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -13,8 +14,7 @@ jobs:
       - run: |
           D=~/Library/Logs/DiagnosticReports; Z=mac/sal/Zarpa.app/Contents/MacOS/Zarpa
           informe() { for i in $(seq 15); do f=$(find $D -name 'Zarpa*.ips' -newer /tmp/marca 2>/dev/null | head -1); [ -n "$f" ] && { sleep 1; python3 mac/informe.py "$f"; return; }; sleep 2; done; echo "sin informe"; ls -la $D; }
-          echo "=== ensayo del informe"; touch /tmp/marca; sleep 1; mkdir -p p0 d0; $Z --prueba="$PWD/p0" --datos="$PWD/d0" >/dev/null 2>&1 & sleep 9; kill -TRAP $(pgrep -f 'MacOS/Zarpa --prueba'); informe
-          for v in 1 2 3 4 5 6 7 8 9; do
+          for v in 1 2 3 4 5 6; do
             rm -rf pru datos; mkdir -p pru datos; touch /tmp/marca; sleep 1; echo "=== $v"
             perl -e 'alarm 330; exec @ARGV' $Z --prueba="$PWD/pru" --datos="$PWD/datos" > sal.txt 2>&1; R=$?
             echo "SALIDA $v $R"; grep -E "MAL|SIN COMP|estado|TODO" sal.txt | cut -c1-300; [ $R -gt 1 ] && { echo "-- final:"; tail -5 sal.txt | cut -c1-400; informe; }
