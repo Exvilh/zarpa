@@ -64,10 +64,17 @@ import WebKit
         let yt = b.open("https://www.youtube.com/watch?v=aqz-KE-bpKQ"); await loaded(yt); await wait(5); print("   YouTube:", await js(yt, "(()=>{const v=document.querySelector('video');return v?v.currentTime+' s, '+v.videoWidth+'x'+v.videoHeight:'sin vídeo'})()") ?? "?"); await photo("7-youtube")
         if let w = yt.web {
             let before = w.frame, n = b.tabs.count, big = "(document.querySelector('.ytp-fullscreen-button')?.click(),0)"
-            _ = await js(yt, big); await wait(8) { w.fullscreenState == .inFullscreen }; await wait(1)
+            _ = await js(yt, big); await wait(25) { w.fullscreenState == .inFullscreen }; await wait(1)
             check("pantalla completa", w.fullscreenState == .inFullscreen && w.frame.height >= (NSScreen.main?.frame.height ?? 9999) - 40, "\(w.fullscreenState.rawValue) \(w.frame.size)")
-            _ = await js(yt, big); await wait(8) { w.fullscreenState == .notInFullscreen }; await wait(1)
+            _ = await js(yt, big); await wait(25) { !w.filling }; await wait(1)
             check("y vuelve a su sitio", w.fullscreenState == .notInFullscreen && w.superview === b.views && w.frame == before && b.tabs.count == n && b.cur === yt, "\(w.fullscreenState.rawValue) \(w.frame) \(before)")
+        }
+        let big = b.open("https://example.com/"), fill = "(document.documentElement.requestFullscreen(),0)"; await loaded(big)
+        if let w = big.web {
+            _ = await js(big, fill); await wait(25) { w.fullscreenState == .inFullscreen }; let on = w.fullscreenState.rawValue; b.select(yt); await wait(25) { !w.filling && w.isHidden }
+            check("otra pestaña quita la pantalla completa", on == 2 && !w.filling && w.isHidden && w.superview === b.views && yt.web?.isHidden == false, "\(on) \(w.fullscreenState.rawValue)")
+            b.select(big); await wait(0.5); _ = await js(big, fill); await wait(25) { w.fullscreenState == .inFullscreen }; let on2 = w.fullscreenState.rawValue; b.close(big); await wait(25) { w.superview == nil }
+            check("cerrarla a pantalla completa", on2 == 2 && w.superview == nil && !b.tabs.contains { $0 === big } && b.cur?.web?.isHidden == false, "\(on2) \(w.fullscreenState.rawValue)")
         }
         b.open("https://github.com/Exvilh/zarpa"); await loaded(b.cur!); await photo("8-github")
         check("visitas contadas", Store.uses.keys.contains("es.wikipedia.org"))

@@ -90,7 +90,7 @@ import WebKit
         wick.frame = NSRect(x: 0, y: y - 2, width: W, height: 2)
         row(favs, full || Store.favorites.isEmpty ? 0 : 32)
         row(info, info.isHidden ? 0 : 34)
-        views.frame = NSRect(x: 0, y: y, width: W, height: max(0, H - y)); cur?.web?.frame = views.bounds
+        views.frame = NSRect(x: 0, y: y, width: W, height: max(0, H - y)); if let w = cur?.web, !w.filling { w.frame = views.bounds }
         for (n, b) in [back!, fwd!, reload!].enumerated() { b.frame = NSRect(x: 8 + CGFloat(n) * 36, y: 5, width: 34, height: 32) }
         for (n, b) in [menu!, dark!, ads!].enumerated() { b.frame = NSRect(x: W - 42 - CGFloat(n) * 36, y: 5, width: 34, height: 32) }
         addrBox.frame = NSRect(x: 122, y: 5, width: max(80, W - 122 - 122), height: 32)
@@ -142,7 +142,7 @@ import WebKit
     func unload() {
         guard Memory.saving else { return }
         var alive = tabs.filter { $0.web != nil }.count
-        for t in tabs.sorted(by: { $0.seen < $1.seen }) where t !== cur && t.web != nil && !t.loading && !t.fresh && t.downloads == 0 {
+        for t in tabs.sorted(by: { $0.seen < $1.seen }) where t !== cur && t.web?.filling == false && !t.loading && !t.fresh && t.downloads == 0 {
             if alive <= 4 && t.seen.timeIntervalSinceNow > -600 { break }
             guard let w = t.web, w.cameraCaptureState == .none, w.microphoneCaptureState == .none else { continue }
             alive -= 1
@@ -154,7 +154,12 @@ import WebKit
             }
         }
     }
-    private func drop(_ t: Tab) { t.watch = []; t.web?.navigationDelegate = nil; t.web?.uiDelegate = nil; t.web?.configuration.userContentController.removeAllScriptMessageHandlers(); t.web?.removeFromSuperview(); t.web = nil; t.equipped = ""; t.loading = false }
+    /// Quitar una página mientras ocupa la pantalla rompe WebKit: primero que vuelva a la ventana.
+    private func unfill(_ w: WKWebView, _ then: @escaping @MainActor (WKWebView) -> Void) {
+        guard w.filling else { then(w); return }
+        Task { await w.closeAllMediaPresentations(); for _ in 0..<100 where w.filling { try? await Task.sleep(nanoseconds: 50_000_000) }; then(w) }
+    }
+    private func drop(_ t: Tab) { t.watch = []; t.web?.navigationDelegate = nil; t.web?.uiDelegate = nil; t.web?.configuration.userContentController.removeAllScriptMessageHandlers(); if let w = t.web { unfill(w) { $0.removeFromSuperview() } }; t.web = nil; t.equipped = ""; t.loading = false }
 
     // ───────── Pestañas ─────────
 
@@ -167,9 +172,9 @@ import WebKit
 
     func select(_ t: Tab) {
         cur?.seen = Date(); cur = t; t.seen = Date()
-        for x in tabs { x.selected = x === t; if x !== t { x.web?.isHidden = true } }
+        for x in tabs { x.selected = x === t; if x !== t, let w = x.web { unfill(w) { [weak self] w in if self?.cur?.web !== w { w.isHidden = true } } } }
         if t.web == nil { create(t) }
-        t.web?.frame = views.bounds; t.web?.isHidden = false
+        if let w = t.web { if !w.filling { w.frame = views.bounds }; w.isHidden = false }
         typing = false; strip.sync(); refreshBar(); hideSuggest(); hideKeys()
         if t.url.hasPrefix(Pages.start) { window.makeFirstResponder(addr) } else { window.makeFirstResponder(t.web) }
     }
@@ -657,3 +662,5 @@ final class SwitchRow: NSStackView {
         }
     }
 }
+
+extension WKWebView { var filling: Bool { fullscreenState != .notInFullscreen } }
