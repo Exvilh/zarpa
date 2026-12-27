@@ -157,7 +157,12 @@ import WebKit
     /// Quitar una página mientras ocupa la pantalla rompe WebKit: primero que vuelva a la ventana.
     private func unfill(_ w: WKWebView, _ then: @escaping @MainActor (WKWebView) -> Void) {
         guard w.filling else { then(w); return }
-        Task { await w.closeAllMediaPresentations(); for _ in 0..<100 where w.filling { try? await Task.sleep(nanoseconds: 50_000_000) }; then(w) }
+        Task {
+            for _ in 0..<40 where w.fullscreenState == .enteringFullscreen { try? await Task.sleep(nanoseconds: 50_000_000) } // a medio entrar, se quedaría en blanco
+            await w.closeAllMediaPresentations()
+            for _ in 0..<100 where w.filling { try? await Task.sleep(nanoseconds: 50_000_000) }
+            then(w)
+        }
     }
     private func drop(_ t: Tab) { t.watch = []; t.web?.navigationDelegate = nil; t.web?.uiDelegate = nil; t.web?.configuration.userContentController.removeAllScriptMessageHandlers(); if let w = t.web { unfill(w) { $0.removeFromSuperview() } }; t.web = nil; t.equipped = ""; t.loading = false }
 

@@ -1,8 +1,7 @@
-**La pantalla completa, como en Chrome.** Solo cambia la versión de Windows; la de Mac es la misma que la 2.3.0.
+**La pantalla completa, como en Chrome.**
 
-- Al poner un vídeo a pantalla completa, o al quitarla, ya no aparece por un momento una ventana pequeña sobre el escritorio: la página ocupa la pantalla de una vez y vuelve a su sitio igual.
-- Si estabas en pantalla completa con *F11* y amplías un vídeo, al cerrarlo sigues en pantalla completa.
-- Al cambiar de pestaña, el vídeo deja la pantalla completa en lugar de dejarte sin barras.
+- **Windows:** al poner un vídeo a pantalla completa, o al quitarla, ya no aparece por un momento una ventana pequeña sobre el escritorio. *(Ya estaba en la 2.3.1.)*
+- **Mac:** arreglado que Zarpa pudiera cerrarse sola si se cerraba, se cambiaba o se dormía una pestaña que estaba a pantalla completa.
 
 ### Instalar
 
