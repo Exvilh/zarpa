@@ -12,10 +12,12 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: bash mac/compila.sh
       - run: |
-          D=~/Library/Logs/DiagnosticReports; Z=mac/sal/Zarpa.app/Contents/MacOS/Zarpa
-          informe() { for i in $(seq 15); do f=$(find $D -name 'Zarpa*.ips' -newer /tmp/marca 2>/dev/null | head -1); [ -n "$f" ] && { sleep 1; python3 mac/informe.py "$f"; return; }; sleep 2; done; echo "sin informe"; ls -la $D; }
-          for v in 1 2 3 4 5 6; do
-            rm -rf pru datos; mkdir -p pru datos; touch /tmp/marca; sleep 1; echo "=== $v"
-            perl -e 'alarm 330; exec @ARGV' $Z --prueba="$PWD/pru" --datos="$PWD/datos" > sal.txt 2>&1; R=$?
-            echo "SALIDA $v $R"; grep -E "MAL|SIN COMP|estado|TODO" sal.txt | cut -c1-300; [ $R -gt 1 ] && { echo "-- final:"; tail -5 sal.txt | cut -c1-400; informe; }
+          set +e
+          for v in 1 2 3 4 5 6 7; do
+            rm -rf pru datos; echo "=== $v"; bash mac/prueba.sh mac/sal/Zarpa.app > sal.txt 2>&1; R=$?
+            echo "SALIDA $v $R"; grep -E "MAL|SIN COMP" sal.txt | cut -c1-400
+            [ $R != 0 ] && { echo "-- todo:"; cut -c1-400 sal.txt; mkdir -p malas; cp -R pru malas/$v; }
           done; exit 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'malas-${{ matrix.m }}', path: malas, if-no-files-found: ignore }
