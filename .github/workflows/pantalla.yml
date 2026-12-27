@@ -1,0 +1,20 @@
+name: Prueba temporal
+on: { push: { branches: [prueba-pantalla] } }
+permissions: { contents: read }
+jobs:
+  prueba:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: bash mac/compila.sh
+      - run: |
+          mkdir -p pru datos; D=~/Library/Logs/DiagnosticReports
+          for v in A B C A B C A B C A; do
+            touch /tmp/marca; sleep 1; echo "=== $v"
+            VARIANTE=$v perl -e 'alarm 240; exec @ARGV' mac/sal/Zarpa.app/Contents/MacOS/Zarpa --prueba="$PWD/pru" --datos="$PWD/datos" 2>&1 | cut -c1-300; echo "SALIDA $v ${PIPESTATUS[0]}"
+            for i in 1 2 3 4 5 6 7 8; do [ -n "$(find $D -name 'Zarpa*.ips' -newer /tmp/marca)" ] && break; [ $i -gt 2 ] && [ $i -gt 6 ] && break; sleep 2; done
+            for f in $(find $D -name 'Zarpa*.ips' -newer /tmp/marca); do python3 mac/informe.py "$f"; done
+          done
