@@ -204,14 +204,25 @@ import WebKit
             w.observe(\.canGoBack) { [weak self, weak t] _, _ in MainActor.assumeIsolated { if let s = self, t === s.cur { s.refreshBar() } } },
             w.observe(\.canGoForward) { [weak self, weak t] _, _ in MainActor.assumeIsolated { if let s = self, t === s.cur { s.refreshBar() } } },
             w.observe(\.isLoading) { [weak self, weak t] w, _ in MainActor.assumeIsolated { guard let t else { return }; t.loading = w.isLoading; self?.strip.refresh(t); if t === self?.cur { self?.refreshBar() } } },
-            w.observe(\.fullscreenState) { [weak self] w, _ in MainActor.assumeIsolated { self?.fullscreen(w.fullscreenState == .enteringFullscreen || w.fullscreenState == .inFullscreen) } },
+            w.observe(\.fullscreenState) { [weak self] w, _ in MainActor.assumeIsolated { self?.fullscreen(w) } },
         ]
         guard given == nil else { return }
         if let s = t.state { t.state = nil; w.interactionState = s; if w.url != nil { return } }
         if let u = URL(string: t.url) ?? URL(string: Pages.start) { w.load(URLRequest(url: u)) }
     }
-    /// A pantalla completa, WebKit saca la página de la ventana y luego la devuelve: basta con no estorbar.
-    private func fullscreen(_ on: Bool) { if !on { layout() } }
+    /// A pantalla completa, WebKit saca la página de la ventana y luego la devuelve. Si macOS falla a medias, no la devuelve: se le deja un momento y se recoge.
+    private func fullscreen(_ w: WKWebView) {
+        guard !w.filling else { return }
+        layout()
+        Task { [weak self] in try? await Task.sleep(nanoseconds: 1_000_000_000); self?.recover(w) }
+    }
+    private func recover(_ w: WKWebView) {
+        guard let t = tab(w), !w.filling, w.superview !== views else { return }
+        w.removeFromSuperview(); views.addSubview(w); w.frame = views.bounds; w.isHidden = t !== cur
+        // Lo que WebKit dejó guardándole el sitio taparía las demás pestañas.
+        if !tabs.contains(where: { $0.web?.filling == true }) { for v in views.subviews where !(v is WKWebView) { v.removeFromSuperview() } }
+        if t === cur, !typing { window.makeFirstResponder(w) }
+    }
 
     func close(_ t: Tab) {
         guard let i = tabs.firstIndex(where: { $0 === t }) else { return }

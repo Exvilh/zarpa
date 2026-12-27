@@ -74,7 +74,7 @@ import WebKit
                 await wait(1); check("pantalla completa", w.frame.height >= (NSScreen.main?.frame.height ?? 9999) - 40, "\(w.frame.size)")
                 _ = await js(yt, press); await wait(12) { !w.filling }
             } else { await w.closeAllMediaPresentations(); await wait(12) { !w.filling } }
-            await wait(1); check("y vuelve a su sitio", !w.filling && w.superview === b.views && w.frame == before && b.tabs.count == n && b.cur === yt, "\(w.fullscreenState.rawValue) \(w.frame) \(before)")
+            await wait(4) { w.superview === b.views }; await wait(1); check("y vuelve a su sitio", !w.filling && w.superview === b.views && w.frame == before && b.tabs.count == n && b.cur === yt, "\(w.fullscreenState.rawValue) \(w.frame) \(before) en \(w.superview.map { "\(type(of: $0))" } ?? "ningún sitio"), \(b.tabs.count) de \(n) pestañas, delante: \(b.cur === yt)"); await photo("7b-tras-pantalla")
         }
         for close in [false, true] {
             let big = b.open("https://example.com/"); await loaded(big); guard let w = big.web else { continue }

@@ -2,6 +2,7 @@
 
 - **Windows:** al poner un vídeo a pantalla completa, o al quitarla, ya no aparece por un momento una ventana pequeña sobre el escritorio. *(Ya estaba en la 2.3.1.)*
 - **Mac:** arreglado que Zarpa pudiera cerrarse sola si se cerraba, se cambiaba o se dormía una pestaña que estaba a pantalla completa.
+- **Mac:** si macOS no termina de poner la pantalla completa, la página vuelve a su ventana.
 
 ### Instalar
 
