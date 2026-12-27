@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     Extensions? _ext;
     Tab? _cur;
     Action? _infoAction;
-    bool _cleared, _closing, _typing, _full, _wasMax, _filling;
+    bool _cleared, _closing, _typing, _filling;
 
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
 
@@ -55,7 +55,7 @@ public partial class MainWindow : Window
         RefreshFavorites();
         RefreshShields();
         SizeChanged += (_, _) => TabList.MaxWidth = Math.Max(120, ActualWidth - 260);
-        StateChanged += (_, _) => FitFrame();
+        StateChanged += (_, _) => { FitFrame(); if (_full && WindowState != WindowState.Minimized) Dispatcher.BeginInvoke(() => { if (_full) Cover(); }); };
         Deactivated += (_, _) => SuggestPop.IsOpen = KeyPop.IsOpen = false;
         _keyOut.Tick += (_, _) => { _keyOut.Stop(); KeyPop.IsOpen = false; };
         PreviewKeyDown += OnKeys;
@@ -333,8 +333,8 @@ public partial class MainWindow : Window
     {
         _closing = true;
         _save.Stop();
-        Store.S.Maximized = _full ? _wasMax : WindowState == WindowState.Maximized;
-        if (WindowState == WindowState.Normal) { Store.S.Width = Width; Store.S.Height = Height; }
+        Store.S.Maximized = _full ? _backMax : WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal && !_full) { Store.S.Width = Width; Store.S.Height = Height; }
         SaveSession();
         Store.SaveSettings();
         Store.SaveHistory();
@@ -363,6 +363,7 @@ public partial class MainWindow : Window
     async Task SelectAsync(Tab t)
     {
         if (_cur != null) _cur.LastSeen = DateTime.UtcNow;
+        if (_cur != t) Unfill(_cur);
         _cur = t;
         foreach (var x in _tabs)
         {
@@ -372,6 +373,7 @@ public partial class MainWindow : Window
             SetMemoryTarget(x);
         }
         ClosePopups();
+        RefreshFull();
         _typing = false;
         RefreshBar();
         if (t.View == null || t.Ready) await CreateViewAsync(t, true);
@@ -492,7 +494,7 @@ public partial class MainWindow : Window
         };
         c.IsDocumentPlayingAudioChanged += (_, _) => t.Audible = c.IsDocumentPlayingAudio;
         c.IsMutedChanged += (_, _) => t.Muted = c.IsMuted;
-        c.ContainsFullScreenElementChanged += (_, _) => { if (t == _cur) SetFullScreen(c.ContainsFullScreenElement); };
+        c.ContainsFullScreenElementChanged += (_, _) => { if (t == _cur) RefreshFull(); };
         // Aplazado para no destruir la vista dentro de su propio evento.
         c.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(async () => { OfferKey(t); await CloseAsync(t); }); // las ventanitas de acceso se cierran solas al entrar
         c.ProcessFailed += (_, e) =>
@@ -542,7 +544,6 @@ public partial class MainWindow : Window
         var i = _tabs.IndexOf(t);
         if (i < 0) return;
         if (t.Url != "" && t.Url != StartUrl && !t.Fresh) _closed.Push(t.Url);
-        if (_full && t == _cur) SetFullScreen(false);
         _tabs.RemoveAt(i);
         if (t.View != null) { Views.Children.Remove(t.View); t.View.Dispose(); }
         if (_tabs.Count == 0) { _cur = null; await OpenAsync(StartUrl); }
@@ -1270,34 +1271,6 @@ public partial class MainWindow : Window
         Root.Margin = _full ? new(0) : WindowState == WindowState.Maximized ? new(8) : new(4, 0, 4, 4);
     }
 
-    void SetFullScreen(bool on)
-    {
-        if (on == _full) return;
-        _full = on;
-        var v = on ? Visibility.Collapsed : Visibility.Visible;
-        Strip.Visibility = Bar.Visibility = v;
-        if (on) { Info.Visibility = Visibility.Collapsed; ClosePopups(); }
-        RefreshFavorites();
-        if (on)
-        {
-            _wasMax = WindowState == WindowState.Maximized;
-            WindowChrome.SetWindowChrome(this, null);
-            WindowState = WindowState.Normal; // si no, Windows deja visible la barra de tareas
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            WindowState = WindowState.Maximized;
-        }
-        else
-        {
-            WindowState = WindowState.Normal;
-            WindowStyle = WindowStyle.SingleBorderWindow;
-            ResizeMode = ResizeMode.CanResize;
-            SetChrome();
-            if (_wasMax) WindowState = WindowState.Maximized;
-        }
-        FitFrame();
-    }
-
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Max_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Close_Click(object s, RoutedEventArgs e) => Quit();
@@ -1340,7 +1313,7 @@ public partial class MainWindow : Window
         {
             if (k is Key.F5) run = Do(() => Core?.Reload());
             else if (k is Key.F6) run = Do(FocusAddress);
-            else if (k is Key.F11) run = Do(() => SetFullScreen(!_full));
+            else if (k is Key.F11) run = Do(ToggleFull);
         }
         if (run is null) return;
         e.Handled = true;

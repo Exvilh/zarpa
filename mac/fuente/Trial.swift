@@ -62,6 +62,13 @@ import WebKit
         check("ajustes empieza arriba", await js(set, "scrollY") as? Int == 0)
         let wiki = b.open("https://es.wikipedia.org/wiki/Panthera_leo"); await loaded(wiki); await wait(1); l = await light(); check("oscurece Wikipedia", l >= 0 && l < 0.4, String(format: "%.2f", l)); await photo("6-wikipedia")
         let yt = b.open("https://www.youtube.com/watch?v=aqz-KE-bpKQ"); await loaded(yt); await wait(5); print("   YouTube:", await js(yt, "(()=>{const v=document.querySelector('video');return v?v.currentTime+' s, '+v.videoWidth+'x'+v.videoHeight:'sin vídeo'})()") ?? "?"); await photo("7-youtube")
+        if let w = yt.web {
+            let before = w.frame, n = b.tabs.count, big = "(document.querySelector('.ytp-fullscreen-button')?.click(),0)"
+            _ = await js(yt, big); await wait(8) { w.fullscreenState == .inFullscreen }; await wait(1)
+            check("pantalla completa", w.fullscreenState == .inFullscreen && w.frame.height >= (NSScreen.main?.frame.height ?? 9999) - 40, "\(w.fullscreenState.rawValue) \(w.frame.size)")
+            _ = await js(yt, big); await wait(8) { w.fullscreenState == .notInFullscreen }; await wait(1)
+            check("y vuelve a su sitio", w.fullscreenState == .notInFullscreen && w.superview === b.views && w.frame == before && b.tabs.count == n && b.cur === yt, "\(w.fullscreenState.rawValue) \(w.frame) \(before)")
+        }
         b.open("https://github.com/Exvilh/zarpa"); await loaded(b.cur!); await photo("8-github")
         check("visitas contadas", Store.uses.keys.contains("es.wikipedia.org"))
         // Clics de verdad en la ventana, no llamadas al programa
